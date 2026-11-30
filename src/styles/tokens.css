@@ -1,0 +1,36 @@
+:root {
+  /* Safe-area insets exposed to both CSS and GameController */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+
+  /* Vibrant Cosmic Arcade Palette */
+  --cosmic-void: #0b0d24;
+  --stellar-plate: #161b42;
+  --stellar-plate-deep: #101433;
+  --stellar-glass: rgb(22 27 66 / 0.88);
+  --cel-rim: #3d4c96;
+  --cel-rim-bright: #5e72d4;
+  --yolk-gold: #ffc72c;
+  --yolk-light: #fff0a8;
+  --yolk-shadow: #c77700;
+  --plasma-cyan: #22e5ff;
+  --nova-magenta: #ff3b7f;
+  --emerald-neon: #28f08e;
+  --eggshell-white: #f7f9ff;
+  --muted-star: #a7b4df;
+  --comic-ink: #120e24;
+
+  /* Typography */
+  --font-display: 'Fredoka Variable', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  /* Elevation & Cel Borders */
+  --cel-border: 3px solid var(--comic-ink);
+  --cel-shadow: 0 5px 0 var(--comic-ink);
+  --cel-shadow-sm: 0 3px 0 var(--comic-ink);
+  --radius-plate: 20px;
+  --radius-btn: 14px;
+  --radius-pill: 999px;
+}

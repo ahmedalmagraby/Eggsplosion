@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+import { BOSS_ORDER } from '../../config/bosses.ts';
+import { sweptSegmentPointDistSq } from '../collision.ts';
+import { GameSimulation } from '../simulation.ts';
+import type { InputSnapshot } from '../types.ts';
+
+function makeInput(overrides: Partial<InputSnapshot> = {}): InputSnapshot {
+  return {
+    hasPointerTarget: false,
+    targetX: 0,
+    targetY: 0,
+    deltaX: 0,
+    deltaY: 0,
+    axisX: 0,
+    axisY: 0,
+    firing: true,
+    coolHold: false,
+    launchMissile: false,
+    smartHeatGuard: true,
+    ...overrides,
+  };
+}
+
+describe('Core Simulation, Swept Collisions, Bosses & 10,000-Frame Soak', () => {
+  it('prevents fast projectile tunneling via swept segment-vs-circle detection', () => {
+    // Bullet jumps straight over (100, 100) from y=60 to y=140 in a single tick
+    const distSq = sweptSegmentPointDistSq(100, 60, 100, 140, 100, 100);
+    expect(distSq).toBe(0);
+    const missDistSq = sweptSegmentPointDistSq(100, 60, 100, 140, 140, 100);
+    expect(missDistSq).toBe(1600);
+  });
+
+  it('charges Mega-Missile via food drops and clears all enemy bullets on detonation', () => {
+    const sim = new GameSimulation(1280, 800);
+    sim.resetRun({
+      mode: 'campaign',
+      systemIndex: 0,
+      difficulty: 'veteran',
+      chassisId: 'interceptor',
+      skinId: 'cobalt',
+      trailId: 'plasma_blue',
+      seed: 777,
+    });
+    const p = sim.state.players[0]!;
+    const startMissiles = p.missiles;
+
+    // Collect enough roasts to gain +1 Mega-Missile
+    for (let i = 0; i < 7; i++) {
+      sim.spawnPickup('roast', p.x, p.y, 'ion', 4);
+    }
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(p.missiles).toBe(startMissiles + 1);
+
+    // Spawn enemy bullets then launch Mega-Missile
+    for (let i = 0; i < 15; i++) {
+      const eb = sim.enemyBullets.acquire()!;
+      eb.id = 9000 + i;
+      eb.kind = 'egg';
+      eb.x = 300 + i * 20;
+      eb.y = 200;
+      eb.prevX = eb.x;
+      eb.prevY = eb.y;
+      eb.vx = 0;
+      eb.vy = 100;
+      eb.age = 0;
+      eb.maxAge = 5;
+    }
+    expect(sim.enemyBullets.activeCount).toBe(15);
+
+    let detonated = false;
+    for (let i = 0; i < 45; i++) {
+      const res = sim.step(makeInput({ firing: false, launchMissile: i === 0 }), 1 / 60);
+      if (res.events.some((e) => e.type === 'missile_detonate')) {
+        detonated = true;
+        break;
+      }
+    }
+    expect(detonated).toBe(true);
+    expect(sim.enemyBullets.activeCount).toBe(0);
+  });
+
+  it('cycles through all 5 Boss phase transitions cleanly to boss_defeat', () => {
+    for (let sysIdx = 0; sysIdx < BOSS_ORDER.length; sysIdx++) {
+      const sim = new GameSimulation(1280, 800);
+      sim.resetRun({
+        mode: 'campaign',
+        systemIndex: sysIdx,
+        difficulty: 'veteran',
+        chassisId: 'brimstone',
+        skinId: 'cobalt',
+        trailId: 'plasma_blue',
+        seed: 500 + sysIdx,
+      });
+
+      // Jump directly to the Boss wave (index 4)
+      sim.enemies.clear();
+      sim.state.waveIndex = 3;
+      sim.state.waveState = 'active';
+      sim.state.hazardRemaining = 0;
+      sim.state.ufoRemaining = 0;
+
+      // Advance until boss spawns and enters fighting state
+      let sawWarning = false;
+      for (let i = 0; i < 320; i++) {
+        const res = sim.step(makeInput({ firing: false }), 1 / 60);
+        if (res.events.some((e) => e.type === 'boss_warning')) sawWarning = true;
+        if (sim.state.boss.active && sim.state.boss.state === 'fighting') break;
+      }
+      expect(sawWarning).toBe(true);
+      expect(sim.state.boss.bossId).toBe(BOSS_ORDER[sysIdx]);
+
+      // Equip max Lv.10 Hyper Plasma and hold under boss to verify phases 2, 3 & defeat
+      const p = sim.state.players[0]!;
+      p.weaponId = 'hyper';
+      p.weaponLevel = 10;
+      p.invulnTimer = 999;
+
+      let sawP2 = false;
+      let sawP3 = false;
+      let sawDefeat = false;
+
+      for (let i = 0; i < 3600; i++) {
+        p.x = sim.state.boss.x;
+        p.prevX = p.x;
+        const res = sim.step(makeInput({ firing: true, smartHeatGuard: true }), 1 / 60);
+        for (const ev of res.events) {
+          if (ev.type === 'boss_phase' && ev.phase === 2) sawP2 = true;
+          if (ev.type === 'boss_phase' && ev.phase === 3) sawP3 = true;
+          if (ev.type === 'boss_defeat') sawDefeat = true;
+        }
+        if (sawDefeat) break;
+      }
+
+      expect(sawP2).toBe(true);
+      expect(sawP3).toBe(true);
+      expect(sawDefeat).toBe(true);
+    }
+  });
+
+  it('survives a 10,000-frame Endless Mode soak with zero NaNs and zero pool overflows', () => {
+    const sim = new GameSimulation(390, 844);
+    sim.resetRun({
+      mode: 'endless',
+      systemIndex: 0,
+      difficulty: 'superstar',
+      chassisId: 'valkyrie',
+      skinId: 'solar',
+      trailId: 'prism_rainbow',
+      seed: 1337,
+    });
+
+    const p = sim.state.players[0]!;
+    p.invulnTimer = 9999;
+    p.weaponLevel = 6;
+
+    for (let tick = 0; tick < 10_000; tick++) {
+      const sweep = Math.sin(tick * 0.045);
+      const res = sim.step(
+        makeInput({
+          axisX: sweep,
+          axisY: Math.cos(tick * 0.03) * 0.4,
+          firing: true,
+          smartHeatGuard: true,
+          launchMissile: tick % 400 === 0,
+        }),
+        1 / 60,
+      );
+      void res;
+
+      if (tick % 500 === 0) {
+        expect(Number.isFinite(p.x)).toBe(true);
+        expect(Number.isFinite(p.y)).toBe(true);
+        expect(Number.isFinite(sim.state.score)).toBe(true);
+        expect(sim.enemies.activeCount).toBeLessThanOrEqual(sim.enemies.capacity);
+        expect(sim.playerBullets.activeCount).toBeLessThanOrEqual(sim.playerBullets.capacity);
+        expect(sim.enemyBullets.activeCount).toBeLessThanOrEqual(sim.enemyBullets.capacity);
+      }
+    }
+
+    expect(sim.state.score).toBeGreaterThan(0);
+    expect(sim.state.killsTotal).toBeGreaterThan(20);
+  });
+
+  it('telegraphs hazard edge warning triangles before spawning asteroids and keeps title showcase non-blinking', () => {
+    const sim = new GameSimulation(1280, 800);
+    sim.resetRun({
+      mode: 'title_bg',
+      systemIndex: 0,
+      difficulty: 'veteran',
+      chassisId: 'interceptor',
+      skinId: 'cobalt',
+      trailId: 'plasma_blue',
+      seed: 99,
+    });
+    expect(sim.state.players[0]!.invulnTimer).toBe(0);
+
+    // Jump into System 1 Wave 3 (asteroid_drift) and verify hazardWarnings appear before asteroids spawn
+    sim.resetRun({
+      mode: 'campaign',
+      systemIndex: 0,
+      difficulty: 'veteran',
+      chassisId: 'interceptor',
+      skinId: 'cobalt',
+      trailId: 'plasma_blue',
+      seed: 99,
+    });
+    sim.enemies.clear();
+    sim.state.waveIndex = 1;
+    sim.state.waveState = 'active';
+    sim.state.hazardRemaining = 0;
+    sim.state.ufoRemaining = 0;
+
+    let sawWarning = false;
+    let warnX = 0;
+    let sawSpawnedHazard = false;
+
+    for (let i = 0; i < 360; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+      if (!sawWarning && sim.state.hazardWarnings.length > 0) {
+        sawWarning = true;
+        warnX = sim.state.hazardWarnings[0]!.x;
+      }
+      if (sawWarning && sim.enemies.activeCount > 0) {
+        sim.enemies.forEachActive((e) => {
+          if (e.aiState === 'hazard' && Math.abs(e.x - warnX) < 10) {
+            sawSpawnedHazard = true;
+          }
+        });
+        if (sawSpawnedHazard) break;
+      }
+    }
+
+    expect(sawWarning).toBe(true);
+    expect(sawSpawnedHazard).toBe(true);
+  });
+});
