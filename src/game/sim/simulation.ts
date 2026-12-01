@@ -600,9 +600,9 @@ export class GameSimulation {
       return { events: this.events, hudDirty: false };
     }
 
-    // Smoothly relax warp streaks toward cruise speed
-    const targetWarp = this.state.waveState === 'intro' ? 0.95 : this.state.mode === 'title_bg' ? 0.22 : 0.08;
-    this.state.warpFactor += (targetWarp - this.state.warpFactor) * Math.min(1, dt * 3.5);
+    // Calm zero-warp during combat & title; warp streaks appear strictly during wave-intro transitions
+    const targetWarp = this.state.waveState === 'intro' ? 0.85 : 0.0;
+    this.state.warpFactor += (targetWarp - this.state.warpFactor) * Math.min(1, dt * 4.2);
 
     if (this.state.mode === 'title_bg') {
       this.stepTitleShowcase(dt);
@@ -889,6 +889,10 @@ export class GameSimulation {
 
     if (this.state.waveState === 'clearing') {
       this.state.waveTimer -= dt;
+      // If all pickups are already collected after brief celebration, don't force an awkward long wait
+      if (this.pickups.activeCount === 0 && this.state.waveTimer > 0.75) {
+        this.state.waveTimer = Math.min(this.state.waveTimer, 0.75);
+      }
       if (this.state.waveTimer <= 0) {
         const nextWave = this.state.waveIndex + 1;
         if (this.state.mode === 'campaign' && nextWave >= this.state.waveTotal) {
@@ -902,6 +906,10 @@ export class GameSimulation {
 
     if (this.state.waveState === 'victory_delay') {
       this.state.waveTimer -= dt;
+      // Give players full time to collect every Boss reward; once all pickups are collected, wrap up cleanly
+      if (this.pickups.activeCount === 0 && this.state.waveTimer > 0.7) {
+        this.state.waveTimer = 0.7;
+      }
       if (this.state.waveTimer <= 0) {
         this.triggerSystemVictory();
       }
@@ -1216,7 +1224,11 @@ export class GameSimulation {
 
   private stepPickups(player: PlayerEntity, dt: number): void {
     const arena = this.state.arena;
-    const magnetSq = player.magnetRadius * player.magnetRadius;
+    // During post-boss victory loot collection, smoothly widen magnet so players can scoop every reward
+    const victoryVacuum =
+      this.state.waveState === 'victory_delay' && this.state.waveTimer < 4.5;
+    const effectiveMagnet = victoryVacuum ? 1800 : player.magnetRadius;
+    const magnetSq = effectiveMagnet * effectiveMagnet;
 
     this.pickups.forEachActive((pk, idx) => {
       pk.prevX = pk.x;
@@ -1224,8 +1236,9 @@ export class GameSimulation {
       pk.prevRot = pk.rot;
       pk.age += dt;
 
-      // Gravity + drag
-      pk.vy = Math.min(255 * arena.speedParityMul, pk.vy + 230 * dt);
+      // Gravity + drag (slightly floatier during victory loot collection so rewards stay reachable!)
+      const maxFall = (victoryVacuum ? 170 : 255) * arena.speedParityMul;
+      pk.vy = Math.min(maxFall, pk.vy + (victoryVacuum ? 150 : 230) * dt);
       pk.vx *= Math.pow(0.28, dt);
 
       // Magnetic attraction toward active player
@@ -1235,7 +1248,9 @@ export class GameSimulation {
         const dSq = dx * dx + dy * dy;
         if (dSq < magnetSq && dSq > 1) {
           const d = Math.sqrt(dSq);
-          const pull = (1 - d / player.magnetRadius) * 680;
+          const pull = victoryVacuum
+            ? 560
+            : (1 - d / effectiveMagnet) * 680;
           pk.vx += (dx / d) * pull * dt * 5;
           pk.vy += (dy / d) * pull * dt * 5;
         }
@@ -1546,14 +1561,14 @@ export class GameSimulation {
   }
 
   private onBossFullyCleared(): void {
-    // Clear leftover minions
+    // Clear leftover minions, then give a generous reward-collection window before Victory / next wave!
     this.enemies.clear();
     if (this.state.mode === 'campaign') {
       this.state.waveState = 'victory_delay';
-      this.state.waveTimer = 1.4;
+      this.state.waveTimer = 5.5;
     } else {
       this.state.waveState = 'clearing';
-      this.state.waveTimer = 1.8;
+      this.state.waveTimer = 4.2;
     }
   }
 

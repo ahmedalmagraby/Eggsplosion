@@ -9,6 +9,7 @@ import {
   type TrailId,
 } from '../config/hangar.ts';
 import type { TouchMoveMode } from '../input/InputManager.ts';
+import type { StarfieldMode } from '../render/NebulaBackdrop.ts';
 import type { QualitySetting } from '../render/Renderer.ts';
 
 export const SAVE_STORAGE_KEY = 'eggsplosion_save_v1';
@@ -29,6 +30,7 @@ export interface UserSettings {
   sfxVolume: number;
   muted: boolean;
   quality: QualitySetting;
+  starfieldMode: StarfieldMode;
   screenShake: number; // 0, 0.5, 1.0
   pcAutoFire: boolean;
   smartHeatGuard: boolean;
@@ -83,6 +85,7 @@ export function createDefaultSave(): SaveData {
       sfxVolume: 0.9,
       muted: false,
       quality: 'auto',
+      starfieldMode: 'calm',
       screenShake: 1,
       pcAutoFire: false,
       smartHeatGuard: true,
@@ -100,6 +103,7 @@ const VALID_SKINS = new Set<string>(SKIN_LIST.map((s) => s.id));
 const VALID_TRAILS = new Set<string>(TRAIL_LIST.map((t) => t.id));
 const VALID_ACHIEVEMENTS = new Set<string>(ACHIEVEMENTS.map((a) => a.id));
 const VALID_QUALITIES = new Set<string>(['auto', 'ultra', 'balanced', 'battery']);
+const VALID_STARFIELDS = new Set<string>(['calm', 'static', 'off']);
 const VALID_DIFFS = new Set<string>(['recruit', 'veteran', 'superstar']);
 
 function numIn(v: unknown, min: number, max: number, fallback: number): number {
@@ -209,6 +213,9 @@ export function sanitizeSaveData(raw: unknown): SaveData {
       quality: VALID_QUALITIES.has(String(rs.quality))
         ? (rs.quality as QualitySetting)
         : def.settings.quality,
+      starfieldMode: VALID_STARFIELDS.has(String(rs.starfieldMode))
+        ? (rs.starfieldMode as StarfieldMode)
+        : def.settings.starfieldMode,
       screenShake: numIn(rs.screenShake, 0, 1, def.settings.screenShake),
       pcAutoFire: typeof rs.pcAutoFire === 'boolean' ? rs.pcAutoFire : def.settings.pcAutoFire,
       smartHeatGuard:

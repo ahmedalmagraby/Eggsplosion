@@ -233,4 +233,60 @@ describe('Core Simulation, Swept Collisions, Bosses & 10,000-Frame Soak', () => 
     expect(sawWarning).toBe(true);
     expect(sawSpawnedHazard).toBe(true);
   });
+
+  it('gives time to collect all Boss rewards via Victory Loot Vacuum before firing system_clear', () => {
+    const sim = new GameSimulation(1280, 800);
+    sim.resetRun({
+      mode: 'campaign',
+      systemIndex: 0,
+      difficulty: 'veteran',
+      chassisId: 'interceptor',
+      skinId: 'cobalt',
+      trailId: 'plasma_blue',
+      seed: 404,
+    });
+    sim.enemies.clear();
+    sim.state.waveIndex = 3;
+    sim.state.waveState = 'active';
+    sim.state.hazardRemaining = 0;
+    sim.state.ufoRemaining = 0;
+
+    for (let i = 0; i < 320; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+      if (sim.state.boss.active && sim.state.boss.state === 'fighting') break;
+    }
+
+    // Defeat Boss #1 cleanly
+    const p = sim.state.players[0]!;
+    p.weaponId = 'hyper';
+    p.weaponLevel = 10;
+    p.invulnTimer = 999;
+    sim.state.boss.hp = 10;
+
+    let pickupsCollectedPostBoss = 0;
+    let sawVictory = false;
+    let bossDied = false;
+    let eggsAtBossDeath = 0;
+
+    for (let i = 0; i < 600; i++) {
+      p.x = sim.state.boss.active ? sim.state.boss.x : p.x;
+      p.prevX = p.x;
+      const res = sim.step(makeInput({ firing: !bossDied }), 1 / 60);
+      for (const ev of res.events) {
+        if (ev.type === 'boss_defeat') {
+          bossDied = true;
+          eggsAtBossDeath = sim.state.goldenEggsEarned;
+        }
+        if (bossDied && ev.type === 'pickup_collect') pickupsCollectedPostBoss++;
+        if (ev.type === 'system_clear') sawVictory = true;
+      }
+      if (sawVictory) break;
+    }
+
+    expect(bossDied).toBe(true);
+    expect(sawVictory).toBe(true);
+    // Player collects ALL 6 celebratory boss drops (3 golden eggs + 3 roasts) before end screen opens!
+    expect(pickupsCollectedPostBoss).toBeGreaterThanOrEqual(6);
+    expect(sim.state.goldenEggsEarned).toBeGreaterThan(eggsAtBossDeath);
+  });
 });

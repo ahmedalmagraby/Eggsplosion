@@ -86,14 +86,18 @@ void main() {
 }
 `;
 
+export type StarfieldMode = 'calm' | 'static' | 'off';
+
 interface StarData {
   x: number;
   y: number;
-  layer: number; // 0 = distant, 1 = mid, 2 = close fast
+  layer: number; // 0 = distant, 1 = mid, 2 = close gentle parallax
   baseSize: number;
   twinklePhase: number;
   particle: Particle;
 }
+
+const MAX_STARS = 120;
 
 /**
  * Full-bleed half-resolution (0.4x) GLSL ES 3.0 cosmic nebula rendered via Mesh + RenderTexture,
@@ -118,6 +122,8 @@ export class NebulaBackdrop {
   private stars: StarData[] = [];
   private viewW = 1280;
   private viewH = 800;
+  private visibleStarCount = 100;
+  private starfieldMode: StarfieldMode = 'calm';
   private time = 0;
   private octaves = 3;
   private targetA = new Float32Array([0.07, 0.09, 0.24]);
@@ -144,10 +150,22 @@ export class NebulaBackdrop {
         uvs: false,
       },
     });
-    this.starContainer.blendMode = 'add';
+    this.starContainer.blendMode = 'normal';
     this.container.addChild(this.starContainer);
 
-    this.initStars(starTexture, 140);
+    this.visibleStarCount = this.computeVisibleStarCount(this.viewW, this.viewH);
+    this.initStars(starTexture, MAX_STARS);
+  }
+
+  private computeVisibleStarCount(w: number, h: number): number {
+    // Area-scaled density: ~42 airy pinpoints on 390x844 mobile vs ~108 on 1440x900 desktop
+    const areaCount = Math.round((w * h) / 11500);
+    return Math.max(38, Math.min(MAX_STARS, areaCount));
+  }
+
+  setStarfieldMode(mode: StarfieldMode): void {
+    this.starfieldMode = mode;
+    this.starContainer.visible = mode !== 'off';
   }
 
   private buildNebulaPipeline(): void {
@@ -201,22 +219,25 @@ export class NebulaBackdrop {
 
   private initStars(tex: Texture, count: number): void {
     this.stars.length = 0;
-    const palette = [0xffffff, 0x9ef7ff, 0xfff0a8, 0xd4a8ff];
+    // Soft muted cosmic hues so white enemy eggs & bright lasers always pop in foreground
+    const palette = [0xd4e0ff, 0xa8ecff, 0xffecc0, 0xd8c0ff];
     for (let i = 0; i < count; i++) {
-      const layer = i < count * 0.5 ? 0 : i < count * 0.82 ? 1 : 2;
-      const baseSize = layer === 0 ? 0.14 : layer === 1 ? 0.24 : 0.36;
+      const layer = i < count * 0.55 ? 0 : i < count * 0.85 ? 1 : 2;
+      // Crisp tiny 1.5px..3px soft pinpoints (using 14px radial dot sprite)
+      const baseSize = layer === 0 ? 0.28 : layer === 1 ? 0.38 : 0.5;
       const x = Math.random() * this.viewW;
       const y = Math.random() * this.viewH;
+      const visible = i < this.visibleStarCount;
       const p = new Particle({
         texture: tex,
         x,
         y,
         anchorX: 0.5,
         anchorY: 0.5,
-        scaleX: baseSize,
-        scaleY: baseSize,
+        scaleX: visible ? baseSize : 0,
+        scaleY: visible ? baseSize : 0,
         tint: palette[i % palette.length]!,
-        alpha: layer === 0 ? 0.45 : layer === 1 ? 0.72 : 0.95,
+        alpha: visible ? (layer === 0 ? 0.28 : layer === 1 ? 0.44 : 0.62) : 0,
       });
       this.starContainer.addParticle(p);
       this.stars.push({
@@ -254,10 +275,15 @@ export class NebulaBackdrop {
     this.viewW = nw;
     this.viewH = nh;
 
-    if (this.nebulaRt) {
-      const rtW = Math.max(96, Math.round(nw * 0.4));
-      const rtH = Math.max(96, Math.round(nh * 0.4));
-      this.nebulaRt.resize(rtW, rtH, 1);
+    const rtW = Math.max(96, Math.round(nw * 0.4));
+    const rtH = Math.max(96, Math.round(nh * 0.4));
+    if (!this.nebulaRt || this.nebulaRt.width !== rtW || this.nebulaRt.height !== rtH) {
+      // Recreate RenderTexture on resize so PixiJS v8 allocates a fresh WebGL RenderTarget viewport
+      this.nebulaRt?.destroy(true);
+      this.nebulaRt = RenderTexture.create({ width: rtW, height: rtH, resolution: 1 });
+      if (this.nebulaSprite) {
+        this.nebulaSprite.texture = this.nebulaRt;
+      }
     }
     if (this.nebulaSprite) {
       this.nebulaSprite.width = nw;
@@ -267,6 +293,7 @@ export class NebulaBackdrop {
       this.nebulaUniforms.uAspect = nw / nh;
     }
     this.starContainer.boundsArea = new Rectangle(0, 0, nw, nh);
+    this.visibleStarCount = this.computeVisibleStarCount(nw, nh);
     for (const s of this.stars) {
       s.x *= scaleX;
       s.y *= scaleY;
@@ -314,26 +341,42 @@ export class NebulaBackdrop {
       this.staticDirty = false;
     }
 
-    // Update 3-layer parallax warp starfield
-    const speedBoost = 1 + (reducedMotion ? 0.2 : warpFactor * 7.5);
-    const stretchY = reducedMotion ? 1 : 1 + warpFactor * 5.2;
+    // Update calm, area-scaled starfield (warp streaks reserved strictly for wave transitions!)
+    if (this.starfieldMode === 'off') return;
+
+    const isStatic = this.starfieldMode === 'static' || reducedMotion;
+    const activeWarp = isStatic || warpFactor < 0.06 ? 0 : warpFactor;
+    const speedBoost = isStatic ? 0 : 1 + activeWarp * 5.0;
+    const stretchY = 1 + activeWarp * 3.4;
 
     for (let i = 0; i < this.stars.length; i++) {
       const s = this.stars[i]!;
-      const baseSpd = s.layer === 0 ? 22 : s.layer === 1 ? 58 : 132;
-      s.y += baseSpd * speedBoost * dt;
-      if (s.y > this.viewH + 20) {
-        s.y = -20;
-        s.x = ((i * 97.3 + this.time * 43) % 1) * this.viewW;
-        if (s.x < 0) s.x += this.viewW;
-      }
       const p = s.particle;
+      if (i >= this.visibleStarCount) {
+        p.alpha = 0;
+        p.scaleX = 0;
+        p.scaleY = 0;
+        continue;
+      }
+
+      if (!isStatic) {
+        // Serene deep-space parallax drift (6 / 14 / 28 px/s — never mimics falling eggs!)
+        const baseSpd = s.layer === 0 ? 6 : s.layer === 1 ? 14 : 28;
+        s.y += baseSpd * speedBoost * dt;
+        if (s.y > this.viewH + 12) {
+          s.y = -12;
+          s.x = ((i * 97.3 + this.time * 19) % 1) * this.viewW;
+          if (s.x < 0) s.x += this.viewW;
+        }
+      }
+
       p.x = s.x;
       p.y = s.y;
-      p.scaleX = s.baseSize * (1 - warpFactor * 0.2);
+      p.scaleX = s.baseSize * (1 - activeWarp * 0.18);
       p.scaleY = s.baseSize * stretchY;
-      const tw = 0.72 + Math.sin(this.time * 3.2 + s.twinklePhase) * 0.28;
-      p.alpha = (s.layer === 0 ? 0.45 : s.layer === 1 ? 0.75 : 0.96) * tw;
+      const tw = isStatic ? 1 : 0.86 + Math.sin(this.time * 1.1 + s.twinklePhase) * 0.14;
+      const baseAlpha = s.layer === 0 ? 0.28 : s.layer === 1 ? 0.44 : 0.62;
+      p.alpha = baseAlpha * tw;
     }
     this.starContainer.update();
   }

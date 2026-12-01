@@ -253,6 +253,7 @@ export class GameController {
     });
     this.renderer.setQualitySetting(s.quality);
     this.renderer.setShakeMultiplier(s.screenShake);
+    this.renderer.setStarfieldMode(s.starfieldMode);
   }
 
   updateSettings(partial: Partial<UserSettings>): void {
@@ -361,12 +362,28 @@ export class GameController {
 
   pauseGame(): void {
     if (screenView.value !== 'playing') return;
-    if (this.sim.state.gameOver || this.sim.state.victory) return;
+    if (this.sim.state.gameOver || this.sim.state.victory) {
+      // Never soft-lock on a finished run: re-open Result modal or return to menu
+      if (runSummary.value) {
+        activeModal.value = 'result';
+      } else {
+        this.exitRunResult();
+      }
+      return;
+    }
     this.sim.state.paused = true;
     this.input.resetTransient();
     this.audio.setPausedDucking(true);
     activeModal.value = 'pause';
     this.releaseWakeLock();
+  }
+
+  exitRunResult(): void {
+    const wasCampaign = this.sim.state.mode === 'campaign';
+    this.startTitleShowcase();
+    if (wasCampaign) {
+      screenView.value = 'galaxy_map';
+    }
   }
 
   resumeGame(): void {
@@ -403,8 +420,21 @@ export class GameController {
       this.resumeGame();
       return;
     }
+    if (activeModal.value === 'result') {
+      this.exitRunResult();
+      return;
+    }
     if (activeModal.value === 'settings' && screenView.value === 'playing' && this.sim.state.paused) {
       activeModal.value = 'pause';
+      return;
+    }
+    // If the user opened Hangar / Settings / Scores from the post-run Result screen, return cleanly to Result!
+    if (
+      screenView.value === 'playing' &&
+      (this.sim.state.victory || this.sim.state.gameOver) &&
+      runSummary.value !== null
+    ) {
+      activeModal.value = 'result';
       return;
     }
     activeModal.value = null;

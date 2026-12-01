@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { GameController } from '../../game/GameController.ts';
+import type { StarfieldMode } from '../../game/render/NebulaBackdrop.ts';
 import type { QualitySetting } from '../../game/render/Renderer.ts';
 import type { TouchMoveMode } from '../../game/input/InputManager.ts';
 import { activeModal, saveSignal } from '../state.ts';
@@ -84,6 +85,27 @@ export function SettingsModal({ controller }: SettingsModalProps) {
           <option value="ultra">Ultra (Bloom + 4-Octave Nebula)</option>
           <option value="balanced">Balanced (Mobile 60FPS)</option>
           <option value="battery">Battery Saver (1× DPR)</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <label htmlFor="set-stars">Background Stars</label>
+        <select
+          id="set-stars"
+          value={s.starfieldMode}
+          style={{
+            background: 'var(--cosmic-void)',
+            border: '2px solid var(--comic-ink)',
+            borderRadius: '10px',
+            padding: '6px 10px',
+          }}
+          onChange={(e) =>
+            controller.updateSettings({ starfieldMode: e.currentTarget.value as StarfieldMode })
+          }
+        >
+          <option value="calm">Calm Drift (Recommended)</option>
+          <option value="static">Static Starfield</option>
+          <option value="off">Off (Nebula Only)</option>
         </select>
       </div>
 

@@ -1,37 +1,39 @@
 export type MusicTheme = 'title' | 'combat' | 'boss' | 'victory';
 
 interface PatternData {
-  bpm: number;
   bass: readonly number[];
   lead: readonly number[];
 }
 
+/**
+ * Constant steady 120 BPM cosmic-arcade tempo across all game states (never speeds up
+ * or climbs into shrill high frequencies during waves or boss fights).
+ */
+const CONSTANT_BPM = 120;
+const STEP_DUR_SEC = 60 / CONSTANT_BPM / 4; // 0.125s per 16th-note step
+
 const PATTERNS: Record<MusicTheme, PatternData> = {
   title: {
-    bpm: 116,
-    bass: [130.81, 0, 130.81, 164.81, 174.61, 0, 196.0, 164.81, 146.83, 0, 146.83, 174.61, 196.0, 0, 196.0, 164.81],
-    lead: [523.25, 0, 659.25, 783.99, 0, 659.25, 587.33, 0, 523.25, 659.25, 783.99, 880.0, 783.99, 0, 659.25, 0],
+    bass: [130.81, 0, 130.81, 0, 146.83, 0, 164.81, 0, 174.61, 0, 164.81, 0, 146.83, 0, 130.81, 0],
+    lead: [329.63, 0, 392.0, 0, 440.0, 0, 392.0, 0, 349.23, 0, 329.63, 0, 293.66, 0, 329.63, 0],
   },
   combat: {
-    bpm: 134,
-    bass: [110.0, 110.0, 220.0, 110.0, 130.81, 130.81, 261.63, 130.81, 146.83, 146.83, 293.66, 146.83, 164.81, 164.81, 196.0, 164.81],
-    lead: [440.0, 523.25, 659.25, 523.25, 783.99, 0, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25],
+    bass: [130.81, 0, 130.81, 146.83, 164.81, 0, 164.81, 146.83, 174.61, 0, 174.61, 164.81, 146.83, 0, 196.0, 164.81],
+    lead: [329.63, 0, 392.0, 329.63, 440.0, 0, 392.0, 0, 349.23, 0, 392.0, 349.23, 329.63, 0, 293.66, 0],
   },
   boss: {
-    bpm: 148,
-    bass: [98.0, 98.0, 116.54, 98.0, 130.81, 98.0, 146.83, 138.59, 98.0, 98.0, 116.54, 130.81, 146.83, 130.81, 116.54, 103.83],
-    lead: [392.0, 466.16, 587.33, 554.37, 587.33, 0, 466.16, 392.0, 622.25, 587.33, 466.16, 523.25, 587.33, 698.46, 783.99, 587.33],
+    bass: [110.0, 0, 110.0, 130.81, 146.83, 0, 130.81, 110.0, 130.81, 0, 146.83, 130.81, 110.0, 0, 146.83, 130.81],
+    lead: [329.63, 0, 349.23, 329.63, 392.0, 0, 349.23, 0, 329.63, 0, 293.66, 329.63, 349.23, 0, 329.63, 0],
   },
   victory: {
-    bpm: 124,
-    bass: [130.81, 0, 196.0, 0, 174.61, 0, 196.0, 0, 220.0, 0, 196.0, 0, 261.63, 0, 196.0, 0],
-    lead: [523.25, 659.25, 783.99, 1046.5, 0, 880.0, 783.99, 0, 659.25, 783.99, 880.0, 1046.5, 1318.5, 0, 1046.5, 0],
+    bass: [130.81, 0, 164.81, 0, 174.61, 0, 196.0, 0, 174.61, 0, 164.81, 0, 146.83, 0, 130.81, 0],
+    lead: [392.0, 0, 440.0, 0, 523.25, 0, 440.0, 0, 392.0, 0, 349.23, 0, 329.63, 0, 392.0, 0],
   },
 };
 
 /**
- * Lookahead procedural space-arcade music sequencer (25ms tick, 100ms lookahead).
- * Clamps nextNoteTime on resume so tab backgrounding never fires bursts of missed notes.
+ * Lookahead procedural space-arcade music sequencer (25ms tick, 100ms lookahead)
+ * running at a smooth, constant 120 BPM with warm mid-register tones.
  */
 export class MusicSequencer {
   private readonly ctx: AudioContext;
@@ -54,10 +56,14 @@ export class MusicSequencer {
     return this.nextNoteTime;
   }
 
+  get bpm(): number {
+    return CONSTANT_BPM;
+  }
+
   setTheme(theme: MusicTheme): void {
     if (this.theme === theme) return;
+    // Keep stepIdx continuous so transitions stay seamlessly locked to the same steady pulse!
     this.theme = theme;
-    this.stepIdx = 0;
   }
 
   resumeClamped(): void {
@@ -90,16 +96,14 @@ export class MusicSequencer {
     if (!this.running || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     if (this.nextNoteTime < now - 0.15) {
-      // Defensive secondary clamp against OS timer stalls
       this.nextNoteTime = now + 0.05;
     }
     const pat = PATTERNS[this.theme];
-    const stepDur = 60 / pat.bpm / 4; // 16th-note pulse
 
     let scheduled = 0;
     while (this.nextNoteTime < now + 0.1 && scheduled < 8) {
-      this.scheduleStep(this.stepIdx, this.nextNoteTime, stepDur, pat);
-      this.nextNoteTime += stepDur;
+      this.scheduleStep(this.stepIdx, this.nextNoteTime, STEP_DUR_SEC, pat);
+      this.nextNoteTime += STEP_DUR_SEC;
       this.stepIdx = (this.stepIdx + 1) % 16;
       scheduled++;
     }
@@ -114,61 +118,65 @@ export class MusicSequencer {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(bassFreq, time);
       filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(this.theme === 'boss' ? 760 : 520, time);
-      g.gain.setValueAtTime(0.11, time);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + dur * 0.9);
-      g.gain.setValueAtTime(0, time + dur * 0.95);
+      filt.frequency.setValueAtTime(420, time);
+      g.gain.setValueAtTime(0.095, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur * 1.4);
+      g.gain.setValueAtTime(0, time + dur * 1.45);
       osc.connect(filt);
       filt.connect(g);
       g.connect(this.out);
       osc.start(time);
-      osc.stop(time + dur);
+      osc.stop(time + dur * 1.5);
     }
 
     const leadFreq = pat.lead[step] ?? 0;
     if (leadFreq > 0) {
       const osc = this.ctx.createOscillator();
+      const filt = this.ctx.createBiquadFilter();
       const g = this.ctx.createGain();
-      osc.type = this.theme === 'boss' ? 'square' : 'triangle';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(leadFreq, time);
-      g.gain.setValueAtTime(0.075, time);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + dur * 1.35);
-      g.gain.setValueAtTime(0, time + dur * 1.4);
-      osc.connect(g);
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(1400, time);
+      g.gain.setValueAtTime(0.068, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + dur * 1.55);
+      g.gain.setValueAtTime(0, time + dur * 1.6);
+      osc.connect(filt);
+      filt.connect(g);
       g.connect(this.out);
       osc.start(time);
-      osc.stop(time + dur * 1.45);
+      osc.stop(time + dur * 1.65);
     }
 
-    // Driving arcade kick on quarter beats & crisp hi-hat on off-beats
+    // Soft steady kick on beats 1/5/9/13 & gentle brushed off-beat hat
     if (step % 4 === 0) {
       const kick = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       kick.type = 'sine';
-      kick.frequency.setValueAtTime(130, time);
-      kick.frequency.exponentialRampToValueAtTime(38, time + 0.09);
-      g.gain.setValueAtTime(0.15, time);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.1);
-      g.gain.setValueAtTime(0, time + 0.11);
+      kick.frequency.setValueAtTime(112, time);
+      kick.frequency.exponentialRampToValueAtTime(40, time + 0.085);
+      g.gain.setValueAtTime(0.11, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.095);
+      g.gain.setValueAtTime(0, time + 0.105);
       kick.connect(g);
       g.connect(this.out);
       kick.start(time);
-      kick.stop(time + 0.115);
-    } else if (step % 2 === 1 && this.theme !== 'title') {
+      kick.stop(time + 0.11);
+    } else if (step % 4 === 2 && this.theme !== 'title') {
       const hat = this.ctx.createBufferSource();
       hat.buffer = this.noiseBuf;
       const hp = this.ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.setValueAtTime(6200, time);
+      hp.frequency.setValueAtTime(5200, time);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.032, time);
-      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
-      g.gain.setValueAtTime(0, time + 0.04);
+      g.gain.setValueAtTime(0.018, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+      g.gain.setValueAtTime(0, time + 0.035);
       hat.connect(hp);
       hp.connect(g);
       g.connect(this.out);
       hat.start(time);
-      hat.stop(time + 0.045);
+      hat.stop(time + 0.04);
     }
   }
 }

@@ -4,7 +4,7 @@ import type { GameSimulation } from '../sim/simulation.ts';
 import type { SimEvent } from '../sim/types.ts';
 import { bakeCoreAtlas, bakeVfxAtlas, type AtlasBundle } from './AtlasBaker.ts';
 import { GameScene } from './GameScene.ts';
-import { NebulaBackdrop } from './NebulaBackdrop.ts';
+import { NebulaBackdrop, type StarfieldMode } from './NebulaBackdrop.ts';
 
 export type QualitySetting = 'auto' | 'ultra' | 'balanced' | 'battery';
 export type ActiveQualityTier = 'ultra' | 'balanced' | 'battery';
@@ -118,7 +118,7 @@ export class GameRenderer {
     const viewW = Math.max(240, rect.width || window.innerWidth);
     const viewH = Math.max(320, rect.height || window.innerHeight);
 
-    this.backdrop = new NebulaBackdrop(this.vfxAtlas.textures.vfx_star!, viewW, viewH);
+    this.backdrop = new NebulaBackdrop(this.vfxAtlas.textures.vfx_star_dot!, viewW, viewH);
     this.scene = new GameScene(
       this.coreAtlas.textures,
       this.vfxAtlas.textures,
@@ -195,7 +195,7 @@ export class GameRenderer {
       const prevVfx = this.vfxAtlas;
       this.coreAtlas = nextCore;
       this.vfxAtlas = nextVfx;
-      this.backdrop?.rebuildAfterContextRestore(nextVfx.textures.vfx_star!);
+      this.backdrop?.rebuildAfterContextRestore(nextVfx.textures.vfx_star_dot!);
       this.scene?.refreshTextures(nextCore.textures, nextVfx.textures);
       prevCore?.destroy();
       prevVfx?.destroy();
@@ -227,6 +227,10 @@ export class GameRenderer {
 
   setShakeMultiplier(mul: number): void {
     this.scene?.setShakeMultiplier(mul);
+  }
+
+  setStarfieldMode(mode: StarfieldMode): void {
+    this.backdrop?.setStarfieldMode(mode);
   }
 
   setSystemPalette(systemIndex: number): void {

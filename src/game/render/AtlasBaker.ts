@@ -1339,7 +1339,7 @@ export function bakeVfxAtlas(maxTextureSize: number): AtlasBundle {
     ctx.stroke();
   });
 
-  // 4-point star flare
+  // 4-point star flare (strictly for pickup sparkles & explosions)
   b.add('vfx_star', 32, 32, (ctx) => {
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
@@ -1350,6 +1350,16 @@ export function bakeVfxAtlas(maxTextureSize: number): AtlasBundle {
     ctx.quadraticCurveTo(15, 15, 16, 2);
     ctx.closePath();
     ctx.fill();
+  });
+
+  // Soft pinpoint circular star dot for calm, readable space starfield
+  b.add('vfx_star_dot', 14, 14, (ctx) => {
+    const g = ctx.createRadialGradient(7, 7, 0.4, 7, 7, 6.2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.42, 'rgba(255,255,255,0.68)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 14, 14);
   });
 
   // Thruster teardrop
