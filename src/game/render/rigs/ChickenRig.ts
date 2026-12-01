@@ -142,8 +142,12 @@ export class ChickenRig {
       }
     }
 
-    // Hit squash-and-stretch + crisp white hit flash!
+    // Hit squash-and-stretch + crisp white hit flash + EMP electric stun shimmer!
     const baseScale = e.archetype === 'chick' ? 0.74 : e.archetype === 'armored' ? 1.12 : 1.0;
+    if (e.stunTimer > 0 && !isHazard) {
+      this.container.x = x + Math.sin(e.animTime * 68) * 2.6;
+    }
+
     if (e.hitFlash > 0) {
       const k = e.hitFlash / 0.11;
       this.container.scale.set(baseScale * (1 + k * 0.2), baseScale * (1 - k * 0.16));
@@ -154,6 +158,12 @@ export class ChickenRig {
         this.wingLeftFill.tint = 0xffffff;
         this.wingRightFill.tint = 0xffffff;
       }
+    } else if (e.stunTimer > 0 && !isHazard) {
+      this.container.scale.set(baseScale);
+      const stunTint = Math.sin(e.animTime * 34) > 0 ? 0x9ef7ff : 0xc084fc;
+      this.bodyFill.tint = stunTint;
+      this.wingLeftFill.tint = stunTint;
+      this.wingRightFill.tint = stunTint;
     } else {
       this.container.scale.set(baseScale);
       if (isHazard) {
@@ -170,15 +180,15 @@ export class ChickenRig {
       return;
     }
 
-    // Articulated 60FPS Wing Flapping & Spring Feet
-    const flap = Math.sin(e.wingPhase) * 0.56;
+    // Articulated 60FPS Wing Flapping & Spring Feet (frozen stiff when EMP stunned!)
+    const flap = e.stunTimer > 0 ? -0.35 : Math.sin(e.wingPhase) * 0.56;
     this.wingLeft.rotation = flap;
     this.wingRight.rotation = -flap;
-    this.feet.rotation = Math.sin(e.wingPhase * 0.5) * 0.16;
+    this.feet.rotation = e.stunTimer > 0 ? 0 : Math.sin(e.wingPhase * 0.5) * 0.16;
 
-    // Expressive Eye State (shock on hit -> angry on dive/telegraph -> periodic blink -> normal)
+    // Expressive Eye State (shock on stun/hit -> angry on dive/telegraph -> periodic blink -> normal)
     let eyeKey = 'chicken_eyes_normal';
-    if (e.shockTimer > 0) {
+    if (e.stunTimer > 0 || e.shockTimer > 0) {
       eyeKey = 'chicken_eyes_shock';
     } else if (e.aiState === 'telegraph' || e.aiState === 'diving' || e.fireTimer < 0.35) {
       eyeKey = 'chicken_eyes_angry';

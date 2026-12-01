@@ -10,6 +10,7 @@ export type ActiveModal =
   | 'hangar'
   | 'leaderboard'
   | 'settings'
+  | 'guide'
   | 'pause'
   | 'result';
 
@@ -62,6 +63,12 @@ export const hudMissiles = signal<number>(1);
 export const hudComboMult = signal<number>(1);
 export const hudComboRatio = signal<number>(0);
 export const hudShieldActive = signal<boolean>(false);
+export const hudShieldSec = signal<number>(0);
+export const hudWingmanSec = signal<number>(0);
+export const hudHotSauceSec = signal<number>(0);
+export const hudChronoSec = signal<number>(0);
+export const hudMagnetSec = signal<number>(0);
+export const hudFeverStarSec = signal<number>(0);
 export const hudWaveLabel = signal<string>('WAVE 1 / 5');
 export const hudGoldenEggsRun = signal<number>(0);
 export const hudBossActive = signal<boolean>(false);

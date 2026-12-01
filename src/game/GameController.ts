@@ -21,21 +21,27 @@ import {
   hudBossActive,
   hudBossHpRatio,
   hudBossName,
+  hudChronoSec,
   hudComboMult,
   hudComboRatio,
   hudCoolHolding,
+  hudFeverStarSec,
   hudFoodRatio,
   hudGoldenEggsRun,
   hudHeatRatio,
+  hudHotSauceSec,
   hudLives,
+  hudMagnetSec,
   hudMissiles,
   hudOverdrive,
   hudOverheated,
   hudScore,
   hudShieldActive,
+  hudShieldSec,
   hudWaveLabel,
   hudWeaponId,
   hudWeaponLevel,
+  hudWingmanSec,
   isTouchDevice,
   runSummary,
   saveSignal,
@@ -205,6 +211,26 @@ export class GameController {
   /** ?debug=1 QA helper: toggle emulated touch HUD controls & touch fire test */
   debugToggleTouchHud(): void {
     isTouchDevice.value = !isTouchDevice.value;
+  }
+
+  /** ?debug=1 QA helper: drop all 7 tactical powerups in a neat arc above the ship */
+  debugSpawnAllPowerups(): void {
+    if (screenView.value !== 'playing') {
+      this.startCampaignSystem(0);
+    }
+    const p = this.sim.state.players[0]!;
+    const arena = this.sim.state.arena;
+    const cx = arena.playableLeft + (arena.playableRight - arena.playableLeft) * 0.5;
+    const kinds = ['wingman', 'hot_sauce', 'chrono', 'magnet', 'emp', 'fever_star', 'life'] as const;
+    const span = Math.min(420, (arena.playableRight - arena.playableLeft) * 0.72);
+    for (let i = 0; i < kinds.length; i++) {
+      const u = i / (kinds.length - 1) - 0.5;
+      const pk = this.sim.spawnPickup(kinds[i]!, cx + u * span, Math.max(arena.playableTop + 70, p.y - 210), 'ion', 1);
+      if (pk) {
+        pk.vx = 0;
+        pk.vy = 20;
+      }
+    }
   }
 
   private onVisibilityChange = (): void => {
@@ -409,7 +435,7 @@ export class GameController {
     hudCoolHolding.value = holding;
   }
 
-  openModal(modal: 'hangar' | 'leaderboard' | 'settings'): void {
+  openModal(modal: 'hangar' | 'leaderboard' | 'settings' | 'guide'): void {
     this.audio.playUiClick(false);
     activeModal.value = modal;
   }
@@ -424,7 +450,11 @@ export class GameController {
       this.exitRunResult();
       return;
     }
-    if (activeModal.value === 'settings' && screenView.value === 'playing' && this.sim.state.paused) {
+    if (
+      (activeModal.value === 'settings' || activeModal.value === 'guide') &&
+      screenView.value === 'playing' &&
+      this.sim.state.paused
+    ) {
       activeModal.value = 'pause';
       return;
     }
@@ -544,6 +574,9 @@ export class GameController {
         case 'missile_detonate':
           this.vibrate([35, 25, 65]);
           break;
+        case 'emp_pulse':
+          this.vibrate([20, 20, 45]);
+          break;
         case 'achievement_trigger': {
           const res = this.save.unlockAchievement(ev.id);
           if (res?.unlockedNow) {
@@ -623,6 +656,12 @@ export class GameController {
     hudComboMult.value = st.comboMultiplier;
     hudComboRatio.value = st.comboCount > 0 ? Math.max(0, st.comboTimer / COMBO_CONSTANTS.decaySec) : 0;
     hudShieldActive.value = p.shieldTimer > 0;
+    hudShieldSec.value = p.shieldTimer > 0 ? Math.ceil(p.shieldTimer) : 0;
+    hudWingmanSec.value = p.wingmanTimer > 0 ? Math.ceil(p.wingmanTimer) : 0;
+    hudHotSauceSec.value = p.hotSauceTimer > 0 ? Math.ceil(p.hotSauceTimer) : 0;
+    hudChronoSec.value = p.chronoTimer > 0 ? Math.ceil(p.chronoTimer) : 0;
+    hudMagnetSec.value = p.magnetTimer > 0 ? Math.ceil(p.magnetTimer) : 0;
+    hudFeverStarSec.value = p.feverStarTimer > 0 ? Math.ceil(p.feverStarTimer) : 0;
     hudGoldenEggsRun.value = st.goldenEggsEarned;
     hudWaveLabel.value =
       st.mode === 'endless'

@@ -1218,18 +1218,266 @@ export function bakeCoreAtlas(maxTextureSize: number, isMobile: boolean): AtlasB
   });
 
   b.add('pickup_life', 34, 34, (ctx) => {
-    ctx.fillStyle = '#28F08E';
+    const g = ctx.createRadialGradient(13, 12, 2, 17, 17, 15);
+    g.addColorStop(0, '#9EFFC6');
+    g.addColorStop(0.55, '#28F08E');
+    g.addColorStop(1, '#12A861');
+    ctx.fillStyle = g;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(17, 28);
-    ctx.bezierCurveTo(4, 19, 4, 9, 11, 7);
+    ctx.moveTo(17, 29);
+    ctx.bezierCurveTo(4, 20, 4, 9, 11, 7);
     ctx.bezierCurveTo(15, 6, 17, 10, 17, 11);
     ctx.bezierCurveTo(17, 10, 19, 6, 23, 7);
-    ctx.bezierCurveTo(30, 9, 30, 19, 17, 28);
+    ctx.bezierCurveTo(30, 9, 30, 20, 17, 29);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Crisp white "+1" cross shine inside heart
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(15.5, 13.5, 3, 9);
+    ctx.fillRect(12.5, 16.5, 9, 3);
+  });
+
+  // Wingman Drones powerup badge
+  b.add('pickup_wingman', 36, 36, (ctx) => {
+    ctx.fillStyle = '#1B2559';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(18, 18, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin mini cyan drones flanking center chevron
+    ctx.fillStyle = '#22E5FF';
+    for (const dx of [10.5, 25.5]) {
+      ctx.beginPath();
+      ctx.moveTo(dx, 9);
+      ctx.lineTo(dx + 4.5, 22);
+      ctx.lineTo(dx, 19.5);
+      ctx.lineTo(dx - 4.5, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#FFC72C';
+    ctx.beginPath();
+    ctx.arc(18, 18, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Spicy Hot-Sauce (2x Damage) bottle
+  b.add('pickup_hot_sauce', 34, 38, (ctx) => {
+    // Bottle neck & green cap
+    ctx.fillStyle = '#28F08E';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(13, 3, 8, 6, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bottle glass body
+    const g = ctx.createLinearGradient(9, 10, 25, 34);
+    g.addColorStop(0, '#FF7A29');
+    g.addColorStop(0.45, '#FF2E4D');
+    g.addColorStop(1, '#B31237');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(14, 9);
+    ctx.lineTo(20, 9);
+    ctx.lineTo(22, 14);
+    ctx.quadraticCurveTo(26, 17, 25, 28);
+    ctx.quadraticCurveTo(25, 34, 17, 34);
+    ctx.quadraticCurveTo(9, 34, 9, 28);
+    ctx.quadraticCurveTo(8, 17, 12, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Golden flame label
+    ctx.fillStyle = '#FFC72C';
+    ctx.beginPath();
+    ctx.moveTo(17, 17);
+    ctx.quadraticCurveTo(22, 22, 20, 27);
+    ctx.quadraticCurveTo(17, 30, 14, 27);
+    ctx.quadraticCurveTo(12, 22, 17, 17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gloss shine
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(11.5, 17, 2.2, 10);
+  });
+
+  // Chrono Hourglass (Bullet-Time Slow-Mo)
+  b.add('pickup_chrono', 36, 36, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    // Glass bulbs
+    ctx.fillStyle = '#9EF7FF';
+    ctx.beginPath();
+    ctx.moveTo(10, 7);
+    ctx.lineTo(26, 7);
+    ctx.lineTo(20, 18);
+    ctx.lineTo(26, 29);
+    ctx.lineTo(10, 29);
+    ctx.lineTo(16, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing golden sand in lower & upper bulb
+    ctx.fillStyle = '#FFC72C';
+    ctx.beginPath();
+    ctx.moveTo(13, 28);
+    ctx.lineTo(23, 28);
+    ctx.lineTo(18, 21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(13.5, 10);
+    ctx.lineTo(22.5, 10);
+    ctx.lineTo(18, 15.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Top & bottom golden caps
+    ctx.fillStyle = '#FFC72C';
+    ctx.beginPath();
+    ctx.roundRect(7, 4, 22, 4.5, 2);
+    ctx.roundRect(7, 27.5, 22, 4.5, 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Super Magnet (Arena Loot Vacuum)
+  b.add('pickup_magnet', 36, 36, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+
+    // Horseshoe U-shape red body
+    ctx.fillStyle = '#FF3B7F';
+    ctx.beginPath();
+    ctx.moveTo(8, 8);
+    ctx.lineTo(14.5, 8);
+    ctx.lineTo(14.5, 20);
+    ctx.arc(18, 20, 3.5, Math.PI, 0, true);
+    ctx.lineTo(21.5, 8);
+    ctx.lineTo(28, 8);
+    ctx.lineTo(28, 20);
+    ctx.arc(18, 20, 10, 0, Math.PI, false);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Silver pole tips
+    ctx.fillStyle = '#E6F2FF';
+    ctx.fillRect(8.5, 8, 5.5, 6);
+    ctx.fillRect(22, 8, 5.5, 6);
+    ctx.strokeRect(8.5, 8, 5.5, 6);
+    ctx.strokeRect(22, 8, 5.5, 6);
+
+    // Electric cyan arc between poles
+    ctx.strokeStyle = '#22E5FF';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(13, 5.5);
+    ctx.lineTo(18, 3);
+    ctx.lineTo(23, 5.5);
+    ctx.stroke();
+  });
+
+  // EMP Pulse Orb (Instant Egg Clear + Stun)
+  b.add('pickup_emp', 36, 36, (ctx) => {
+    const g = ctx.createRadialGradient(15, 14, 2, 18, 18, 15);
+    g.addColorStop(0, '#E8D9FF');
+    g.addColorStop(0.5, '#9B5CFF');
+    g.addColorStop(1, '#4C1D95');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(18, 18, 14.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp jagged lightning bolt
+    ctx.fillStyle = '#22E5FF';
+    ctx.beginPath();
+    ctx.moveTo(20, 6.5);
+    ctx.lineTo(11, 19);
+    ctx.lineTo(17.5, 19);
+    ctx.lineTo(15.5, 29.5);
+    ctx.lineTo(25, 16.5);
+    ctx.lineTo(18.5, 16.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Fever Star (Combo Freeze + 2x Score + Bonus Eggs)
+  b.add('pickup_fever_star', 38, 38, (ctx) => {
+    const g = ctx.createRadialGradient(16, 15, 2, 19, 19, 16);
+    g.addColorStop(0, '#FFF8CC');
+    g.addColorStop(0.55, '#FFC72C');
+    g.addColorStop(1, '#F97316');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI * 0.5 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? 16 : 7.5;
+      const px = 19 + Math.cos(ang) * r;
+      const py = 19 + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glossy center highlight
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(16.5, 15.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Flanking Wingman Drone miniature turret rendered alongside player ship
+  b.add('ship_wingman_drone', 28, 30, (ctx) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    // Swept mini wings
+    ctx.fillStyle = '#22E5FF';
+    ctx.beginPath();
+    ctx.moveTo(14, 3);
+    ctx.lineTo(25, 22);
+    ctx.lineTo(19, 25);
+    ctx.lineTo(14, 20);
+    ctx.lineTo(9, 25);
+    ctx.lineTo(3, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Core pod + golden eye
+    ctx.fillStyle = '#E6FBFF';
+    ctx.beginPath();
+    ctx.ellipse(14, 14, 4.2, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFC72C';
+    ctx.beginPath();
+    ctx.arc(14, 12, 2.2, 0, Math.PI * 2);
+    ctx.fill();
   });
 
   return b.bake('core');

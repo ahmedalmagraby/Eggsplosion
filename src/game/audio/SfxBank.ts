@@ -209,12 +209,94 @@ export class SfxBank {
 
   playPickup(kind: PickupKind): void {
     const now = this.ctx.currentTime;
+    if (kind === 'life' || kind === 'fever_star' || kind === 'wingman') {
+      // Celebratory 3-note fanfare
+      const notes =
+        kind === 'life'
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : kind === 'fever_star'
+            ? [587.33, 739.99, 880, 1174.66]
+            : [440, 554.37, 659.25];
+      for (let i = 0; i < notes.length; i++) {
+        if (!this.tryReserveVoice()) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = kind === 'fever_star' ? 'sine' : 'triangle';
+        const t0 = now + i * 0.05;
+        osc.frequency.setValueAtTime(notes[i]!, t0);
+        this.safeRampOut(gain, 0.2, t0, t0 + 0.16);
+        osc.connect(gain);
+        gain.connect(this.out);
+        osc.onended = this.releaseVoice;
+        osc.start(t0);
+        osc.stop(t0 + 0.18);
+      }
+      return;
+    }
+
     if (!this.tryReserveVoice()) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
+
+    if (kind === 'chrono') {
+      // Time-warp crystalline downward slow-mo sweep
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(980, now);
+      osc.frequency.exponentialRampToValueAtTime(290, now + 0.3);
+      this.safeRampOut(gain, 0.24, now, now + 0.32);
+      osc.connect(gain);
+      gain.connect(this.out);
+      osc.onended = this.releaseVoice;
+      osc.start(now);
+      osc.stop(now + 0.34);
+      return;
+    }
+
+    if (kind === 'hot_sauce') {
+      // Fiery turbo power-up swell
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.22);
+      this.safeRampOut(gain, 0.2, now, now + 0.24);
+      osc.connect(gain);
+      gain.connect(this.out);
+      osc.onended = this.releaseVoice;
+      osc.start(now);
+      osc.stop(now + 0.26);
+      return;
+    }
+
+    if (kind === 'magnet') {
+      // Resonant magnetic hum chime
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(392, now);
+      osc.frequency.exponentialRampToValueAtTime(784, now + 0.18);
+      this.safeRampOut(gain, 0.22, now, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.out);
+      osc.onended = this.releaseVoice;
+      osc.start(now);
+      osc.stop(now + 0.24);
+      return;
+    }
+
+    if (kind === 'emp') {
+      // Electric EMP discharge pulse
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1240, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.34);
+      this.safeRampOut(gain, 0.28, now, now + 0.36);
+      osc.connect(gain);
+      gain.connect(this.out);
+      osc.onended = this.releaseVoice;
+      osc.start(now);
+      osc.stop(now + 0.38);
+      return;
+    }
+
     osc.type = kind === 'golden_egg' || kind === 'shield' ? 'sine' : 'triangle';
 
-    if (kind === 'roast' || kind === 'life') {
+    if (kind === 'roast') {
       osc.frequency.setValueAtTime(523, now);
       osc.frequency.setValueAtTime(659, now + 0.06);
       osc.frequency.setValueAtTime(784, now + 0.12);

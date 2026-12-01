@@ -1,5 +1,6 @@
 import type { GameController } from '../game/GameController.ts';
 import { GalaxyMap } from './components/GalaxyMap.tsx';
+import { GuideModal } from './components/GuideModal.tsx';
 import { HangarModal } from './components/HangarModal.tsx';
 import { HudOverlay } from './components/HudOverlay.tsx';
 import { LeaderboardModal } from './components/LeaderboardModal.tsx';
@@ -81,6 +82,9 @@ export function App({ controller }: AppProps) {
             <button type="button" onClick={() => controller.debugJumpToBoss4Phase3()}>
               QA:Boss4P3
             </button>
+            <button type="button" onClick={() => controller.debugSpawnAllPowerups()}>
+              QA:Powerups
+            </button>
             <button type="button" onClick={() => controller.debugTestContextLoss()}>
               QA:WebGLLoss
             </button>
@@ -94,6 +98,7 @@ export function App({ controller }: AppProps) {
       <HangarModal controller={controller} />
       <LeaderboardModal controller={controller} />
       <SettingsModal controller={controller} />
+      <GuideModal controller={controller} />
       <PauseModal controller={controller} />
       <ResultModal controller={controller} />
     </>

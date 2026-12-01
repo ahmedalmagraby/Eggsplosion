@@ -477,6 +477,39 @@ export class VfxSystem {
     this.spawnParticle(true, 'ring', 'vfx_ring', x, y, 0, 0, 0.55, 0.5, 9.5, 0x22e5ff, 0, 1);
   }
 
+  spawnEmpShockwave(x: number, y: number, worldW: number, worldH: number): void {
+    this.flashSprite.x = x;
+    this.flashSprite.y = y;
+    this.flashSprite.width = Math.max(worldW, worldH) * 1.9;
+    this.flashSprite.height = Math.max(worldW, worldH) * 1.9;
+    this.flashSprite.tint = 0xb788ff;
+    this.flashSprite.visible = true;
+    this.flashAlpha = 0.45;
+    this.spawnParticle(true, 'ring', 'vfx_ring', x, y, 0, 0, 0.52, 0.4, 10.5, 0x22e5ff, 0, 1);
+    this.spawnParticle(true, 'ring', 'vfx_ring', x, y, 0, 0, 0.62, 0.25, 8.2, 0xb788ff, 0, 1);
+    const n = Math.max(12, Math.round(24 * this.densityMul));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2;
+      const spd = 220 + Math.random() * 340;
+      this.spawnParticle(
+        true,
+        'spark',
+        i % 2 === 0 ? 'vfx_spark' : 'vfx_star',
+        x,
+        y,
+        Math.cos(a) * spd,
+        Math.sin(a) * spd,
+        0.48,
+        0.85,
+        0.08,
+        i % 2 === 0 ? 0x22e5ff : 0xc084fc,
+        0,
+        0.92,
+        6,
+      );
+    }
+  }
+
   spawnOverheatSteam(x: number, y: number): void {
     this.spawnParticle(
       false,

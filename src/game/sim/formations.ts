@@ -203,6 +203,7 @@ export function initEnemyEntity(
   e.diveTargetY = y;
   e.hitFlash = 0;
   e.shockTimer = 0;
+  e.stunTimer = 0;
   e.wingPhase = rng.range(0, Math.PI * 2);
   e.armorStage = 0;
 }
@@ -352,6 +353,10 @@ export function updateEnemyMovement(
   e.animTime += dt;
   if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
   if (e.shockTimer > 0) e.shockTimer = Math.max(0, e.shockTimer - dt);
+  if (e.stunTimer > 0) {
+    e.stunTimer = Math.max(0, e.stunTimer - dt);
+    return false;
+  }
 
   const isDive = e.aiState === 'diving' || e.aiState === 'telegraph';
   e.wingPhase += dt * (isDive ? 18 : 9.5);

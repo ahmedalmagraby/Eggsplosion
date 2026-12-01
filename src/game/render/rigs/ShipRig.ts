@@ -29,6 +29,9 @@ export class ShipRig {
   private readonly cockpitInk: Sprite;
   private readonly overheatGlow: Sprite;
   private readonly shieldBubble: Sprite;
+  private readonly magnetRing: Sprite;
+  private readonly droneL: Sprite;
+  private readonly droneR: Sprite;
 
   private coreTextures: Record<string, Texture>;
   private currentChassis: ChassisId | null = null;
@@ -107,8 +110,27 @@ export class ShipRig {
     this.shieldBubble.blendMode = 'add';
     this.shieldBubble.visible = false;
 
+    this.magnetRing = new Sprite(vfxTextures.vfx_ring!);
+    this.magnetRing.anchor.set(0.5);
+    this.magnetRing.blendMode = 'add';
+    this.magnetRing.tint = 0xff3b7f;
+    this.magnetRing.visible = false;
+
+    this.droneL = new Sprite(coreTextures.ship_wingman_drone!);
+    this.droneL.anchor.set(0.5);
+    this.droneL.position.set(-44, 4);
+    this.droneL.visible = false;
+
+    this.droneR = new Sprite(coreTextures.ship_wingman_drone!);
+    this.droneR.anchor.set(0.5);
+    this.droneR.position.set(44, 4);
+    this.droneR.visible = false;
+
     this.container.addChild(
       this.feverAura,
+      this.magnetRing,
+      this.droneL,
+      this.droneR,
       this.thrusterL,
       this.thrusterC,
       this.thrusterR,
@@ -130,11 +152,14 @@ export class ShipRig {
     this.currentChassis = null;
     this.feverAura.texture = vfxTextures.vfx_glow_soft!;
     this.overheatGlow.texture = vfxTextures.vfx_glow_soft!;
+    this.magnetRing.texture = vfxTextures.vfx_ring!;
     this.thrusterL.texture = vfxTextures.vfx_thruster!;
     this.thrusterC.texture = vfxTextures.vfx_thruster!;
     this.thrusterR.texture = vfxTextures.vfx_thruster!;
     this.podL.texture = coreTextures.ship_weapon_pod!;
     this.podR.texture = coreTextures.ship_weapon_pod!;
+    this.droneL.texture = coreTextures.ship_wingman_drone!;
+    this.droneR.texture = coreTextures.ship_wingman_drone!;
     this.bodyFill.texture = coreTextures.ship_interceptor_body_fill!;
     this.bodyInk.texture = coreTextures.ship_interceptor_body_ink!;
     this.wingLFill.texture = coreTextures.ship_interceptor_wing_fill!;
@@ -237,14 +262,48 @@ export class ShipRig {
       this.overheatGlow.alpha = 0;
     }
 
-    // Combo Fever golden aura (x4+ Fever!)
-    if (comboMult >= 4) {
+    // Combo Fever / Spicy Hot-Sauce / Fever Star aura
+    if (p.hotSauceTimer > 0) {
+      const pWave = 0.45 + Math.sin(this.animTime * 16) * 0.16;
+      this.feverAura.alpha = pWave;
+      this.feverAura.scale.set(1.95);
+      this.feverAura.tint = 0xff5722;
+    } else if (p.feverStarTimer > 0 || comboMult >= 4) {
       const pWave = 0.35 + Math.sin(this.animTime * 10) * 0.15;
-      this.feverAura.alpha = comboMult >= 8 ? pWave + 0.25 : pWave;
-      this.feverAura.scale.set(comboMult >= 8 ? 2.1 : 1.65);
-      this.feverAura.tint = comboMult >= 8 ? 0xffc72c : 0x22e5ff;
+      this.feverAura.alpha = p.feverStarTimer > 0 || comboMult >= 8 ? pWave + 0.25 : pWave;
+      this.feverAura.scale.set(p.feverStarTimer > 0 || comboMult >= 8 ? 2.15 : 1.65);
+      this.feverAura.tint = p.feverStarTimer > 0 || comboMult >= 8 ? 0xffc72c : 0x22e5ff;
     } else {
       this.feverAura.alpha = 0;
+    }
+
+    // Super Magnet pulsing attraction ring
+    if (p.magnetTimer > 0) {
+      this.magnetRing.visible = true;
+      const cycle = (this.animTime * 1.4) % 1;
+      const warnFade = p.magnetTimer < 2.2 ? (Math.sin(this.animTime * 22) > 0 ? 1 : 0.3) : 1;
+      this.magnetRing.scale.set(1.65 - cycle * 0.9);
+      this.magnetRing.alpha = (1 - cycle) * 0.55 * warnFade;
+    } else {
+      this.magnetRing.visible = false;
+    }
+
+    // Flanking Wingman Drones
+    if (p.wingmanTimer > 0) {
+      const bob = Math.sin(this.animTime * 7) * 3.5;
+      const warnAlpha = p.wingmanTimer < 2.5 ? (Math.sin(this.animTime * 22) > 0 ? 1 : 0.32) : 1;
+      const droneTint = p.hotSauceTimer > 0 ? 0xffa07a : 0xffffff;
+      this.droneL.visible = true;
+      this.droneR.visible = true;
+      this.droneL.position.set(-44, 4 + bob);
+      this.droneR.position.set(44, 4 - bob);
+      this.droneL.alpha = warnAlpha;
+      this.droneR.alpha = warnAlpha;
+      this.droneL.tint = droneTint;
+      this.droneR.tint = droneTint;
+    } else {
+      this.droneL.visible = false;
+      this.droneR.visible = false;
     }
 
     // Energy shield dome

@@ -1,4 +1,4 @@
-import { HEAT_CONSTANTS } from '../config/constants.ts';
+import { HEAT_CONSTANTS, POWERUP_CONSTANTS } from '../config/constants.ts';
 import { WEAPONS, getWeaponLevelSpec, type WeaponId } from '../config/weapons.ts';
 import type {
   BossState,
@@ -130,7 +130,8 @@ function fireProjectileWeapon(
   const count = spec.streams;
   const totalSpreadRad = (spec.spreadDeg * Math.PI) / 180;
   const jitterRad = ((cfg.jitterDeg ?? 0) * Math.PI) / 180;
-  const dmg = spec.damage * player.damageMul;
+  const hotSauceActive = player.hotSauceTimer > 0;
+  const dmg = spec.damage * player.damageMul * (hotSauceActive ? POWERUP_CONSTANTS.hotSauceDamageMul : 1);
 
   for (let i = 0; i < count; i++) {
     const b = bullets.acquire();
@@ -168,8 +169,8 @@ function fireProjectileWeapon(
     b.homingRate = cfg.homingTurnRate ?? 0;
     b.age = 0;
     b.maxAge = 2.2;
-    b.colorHex = cfg.colorHex;
-    b.glowHex = cfg.glowHex;
+    b.colorHex = hotSauceActive ? 0xff5722 : cfg.colorHex;
+    b.glowHex = hotSauceActive ? 0xff5722 : cfg.glowHex;
   }
 
   events.push({
@@ -209,7 +210,9 @@ function fireVoltaicArc(
 
   const originX = player.x;
   const originY = player.y - 28;
-  const baseDamage = spec.damage * player.damageMul;
+  const hotSauceActive = player.hotSauceTimer > 0;
+  const baseDamage =
+    spec.damage * player.damageMul * (hotSauceActive ? POWERUP_CONSTANTS.hotSauceDamageMul : 1);
 
   // 1. Find primary target within forward lock cone
   let primary: ArcTarget | null = null;
@@ -370,7 +373,7 @@ function fireVoltaicArc(
       toY: node.y,
       ttl: 0.095,
       maxTtl: 0.095,
-      colorHex: isSoloBossOvercharge ? 0xffc72c : cfg.colorHex,
+      colorHex: hotSauceActive ? 0xff5722 : isSoloBossOvercharge ? 0xffc72c : cfg.colorHex,
       isSoloOvercharge: isSoloBossOvercharge,
     });
 
@@ -393,4 +396,94 @@ function fireVoltaicArc(
     chains: chain.length,
     soloOvercharge: isSoloBossOvercharge,
   });
+}
+
+/**
+ * Twin flanking Wingman Drones: automatically track and fire homing cyan energy bolts
+ * at nearby enemies or the active Boss while wingmanTimer > 0.
+ */
+export function updateWingmanDrones(
+  player: PlayerEntity,
+  dt: number,
+  bullets: Pool<PlayerBullet>,
+  enemies: Pool<EnemyEntity>,
+  boss: BossState,
+  nextBulletId: () => number,
+): void {
+  if (!player.active || player.respawnTimer > 0 || player.wingmanTimer <= 0) return;
+
+  player.wingmanFireCooldown = Math.max(0, player.wingmanFireCooldown - dt);
+  if (player.wingmanFireCooldown > 0) return;
+
+  const hasTargets = enemies.activeCount > 0 || (boss.active && boss.state === 'fighting');
+  if (!hasTargets) return;
+
+  player.wingmanFireCooldown = POWERUP_CONSTANTS.wingmanFireIntervalSec;
+  const hotSauceActive = player.hotSauceTimer > 0;
+  const dmg =
+    POWERUP_CONSTANTS.wingmanDamage *
+    player.damageMul *
+    (hotSauceActive ? POWERUP_CONSTANTS.hotSauceDamageMul : 1);
+  const boltSpeed = 980;
+
+  const offsets = [-44, 44] as const;
+  for (let side = 0; side < offsets.length; side++) {
+    const sx = player.x + offsets[side]!;
+    const sy = player.y + 4;
+
+    // Pick nearest target ahead of the drone (or boss)
+    let tx = sx;
+    let ty = sy - 300;
+    let bestDistSq = Infinity;
+
+    const eCount = enemies.activeCount;
+    const eIndices = enemies.activeIndices;
+    const eItems = enemies.items;
+    for (let s = 0; s < eCount; s++) {
+      const e = eItems[eIndices[s]!]!;
+      if (e.y > sy + 60) continue;
+      const dx = e.x - sx;
+      const dy = e.y - sy;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        tx = e.x;
+        ty = e.y;
+      }
+    }
+
+    if (boss.active && boss.state === 'fighting') {
+      const dx = boss.x - sx;
+      const dy = boss.y - sy;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        tx = boss.x;
+        ty = boss.y;
+      }
+    }
+
+    const b = bullets.acquire();
+    if (!b) break;
+    const ang = Math.atan2(ty - sy, tx - sx);
+    b.id = nextBulletId();
+    b.weaponId = 'hyper';
+    b.x = sx;
+    b.y = sy;
+    b.prevX = sx;
+    b.prevY = sy;
+    b.vx = Math.cos(ang) * boltSpeed;
+    b.vy = Math.sin(ang) * boltSpeed;
+    b.rot = ang + Math.PI * 0.5;
+    b.prevRot = b.rot;
+    b.radius = 6;
+    b.damage = dmg;
+    b.pierceLeft = 0;
+    b.lastHitEnemyId = -1;
+    b.homingRate = 2.6;
+    b.age = 0;
+    b.maxAge = 2.0;
+    b.colorHex = hotSauceActive ? 0xff5722 : 0x22e5ff;
+    b.glowHex = hotSauceActive ? 0xff5722 : 0x22e5ff;
+  }
 }

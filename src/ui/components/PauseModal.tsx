@@ -35,6 +35,13 @@ export function PauseModal({ controller }: PauseModalProps) {
         <button
           type="button"
           class="btn btn-plate"
+          onClick={() => controller.openModal('guide')}
+        >
+          📖 How to Play & Powerups
+        </button>
+        <button
+          type="button"
+          class="btn btn-plate"
           onClick={() => controller.openModal('settings')}
         >
           ⚙️ Settings

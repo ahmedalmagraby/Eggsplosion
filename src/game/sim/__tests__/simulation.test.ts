@@ -289,4 +289,163 @@ describe('Core Simulation, Swept Collisions, Bosses & 10,000-Frame Soak', () => 
     expect(pickupsCollectedPostBoss).toBeGreaterThanOrEqual(6);
     expect(sim.state.goldenEggsEarned).toBeGreaterThan(eggsAtBossDeath);
   });
+
+  it('activates Wingman Drones, Spicy Hot-Sauce, Chrono Hourglass, Super Magnet, Fever Star, and Extra Life cleanly', () => {
+    const sim = new GameSimulation(1280, 800);
+    sim.resetRun({
+      mode: 'campaign',
+      systemIndex: 0,
+      difficulty: 'veteran',
+      chassisId: 'interceptor',
+      skinId: 'cobalt',
+      trailId: 'plasma_blue',
+      seed: 2026,
+    });
+    // Advance past intro so enemies are active on screen
+    for (let i = 0; i < 120; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+      if (sim.state.waveState === 'active' && sim.enemies.activeCount > 0) break;
+    }
+
+    const p = sim.state.players[0]!;
+    p.invulnTimer = 999;
+
+    // 1. Extra Life (+1 heart, and at max lives gives +5000 + shield)
+    const startLives = p.lives;
+    sim.spawnPickup('life', p.x, p.y, 'ion', 1);
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(p.lives).toBe(startLives + 1);
+
+    p.lives = p.maxLives;
+    const scoreBeforeMaxLife = sim.state.score;
+    sim.spawnPickup('life', p.x, p.y, 'ion', 1);
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(p.lives).toBe(p.maxLives);
+    expect(sim.state.score).toBeGreaterThanOrEqual(scoreBeforeMaxLife + 5000);
+    expect(p.shieldTimer).toBeGreaterThan(0);
+
+    // 2. Wingman Drones auto-fire twin homing bolts even when player is not pressing fire
+    sim.playerBullets.clear();
+    sim.spawnPickup('wingman', p.x, p.y, 'ion', 1);
+    for (let i = 0; i < 10; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+    }
+    expect(p.wingmanTimer).toBeGreaterThan(10);
+    expect(sim.playerBullets.activeCount).toBeGreaterThanOrEqual(2);
+
+    // 3. Spicy Hot-Sauce doubles player weapon bullet damage
+    sim.playerBullets.clear();
+    p.wingmanTimer = 0;
+    p.fireCooldown = 0;
+    sim.step(makeInput({ firing: true }), 1 / 60);
+    const baseDmg = sim.playerBullets.items[sim.playerBullets.activeIndices[0]!]!.damage;
+
+    sim.playerBullets.clear();
+    p.fireCooldown = 0;
+    sim.spawnPickup('hot_sauce', p.x, p.y, 'ion', 1);
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(p.hotSauceTimer).toBeGreaterThan(9);
+    sim.step(makeInput({ firing: true }), 1 / 60);
+    const boostedDmg = sim.playerBullets.items[sim.playerBullets.activeIndices[0]!]!.damage;
+    expect(boostedDmg).toBeCloseTo(baseDmg * 2, 2);
+
+    // 4. Chrono Hourglass slows enemy projectiles to 40% while player shots stay 100%
+    const eb = sim.enemyBullets.acquire()!;
+    eb.id = 8801;
+    eb.kind = 'egg';
+    eb.x = p.x + 200;
+    eb.y = 200;
+    eb.prevX = eb.x;
+    eb.prevY = eb.y;
+    eb.vx = 0;
+    eb.vy = 240;
+    eb.age = 0;
+    eb.maxAge = 5;
+    eb.splitDone = false;
+    eb.homingTimer = 0;
+
+    sim.spawnPickup('chrono', p.x, p.y, 'ion', 1);
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    const yBefore = eb.y;
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(eb.y - yBefore).toBeCloseTo(240 * (1 / 60) * 0.4, 2);
+
+    // 5. Super Magnet pulls far-away Golden Eggs straight into the ship
+    sim.pickups.clear();
+    sim.spawnPickup('magnet', p.x, p.y, 'ion', 1);
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(p.magnetTimer).toBeGreaterThan(10);
+    const eggsBefore = sim.state.goldenEggsEarned;
+    const farEgg = sim.spawnPickup('golden_egg', p.x + 360, p.y - 320, 'ion', 2)!;
+    farEgg.vx = 0;
+    farEgg.vy = 0;
+    for (let i = 0; i < 120; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+      if (sim.state.goldenEggsEarned > eggsBefore) break;
+    }
+    expect(sim.state.goldenEggsEarned).toBe(eggsBefore + 2);
+
+    // 6. Fever Star boosts combo >= x2 and locks comboTimer against decay
+    sim.state.comboCount = 0;
+    sim.state.comboMultiplier = 1;
+    sim.spawnPickup('fever_star', p.x, p.y, 'ion', 1);
+    sim.step(makeInput({ firing: false }), 1 / 60);
+    expect(p.feverStarTimer).toBeGreaterThan(9);
+    expect(sim.state.comboMultiplier).toBeGreaterThanOrEqual(2);
+    const lockedComboTimer = sim.state.comboTimer;
+    for (let i = 0; i < 60; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+    }
+    expect(sim.state.comboTimer).toBeCloseTo(lockedComboTimer, 4);
+  });
+
+  it('EMP Pulse clears all enemy projectiles, stuns surviving enemies, and emits emp_pulse', () => {
+    const sim = new GameSimulation(1280, 800);
+    sim.resetRun({
+      mode: 'campaign',
+      systemIndex: 0,
+      difficulty: 'superstar',
+      chassisId: 'interceptor',
+      skinId: 'cobalt',
+      trailId: 'plasma_blue',
+      seed: 909,
+    });
+    for (let i = 0; i < 120; i++) {
+      sim.step(makeInput({ firing: false }), 1 / 60);
+      if (sim.state.waveState === 'active' && sim.enemies.activeCount > 0) break;
+    }
+
+    // Ensure at least one enemy has high HP so it survives EMP damage and gets stunned
+    const firstEnemyIdx = sim.enemies.activeIndices[0]!;
+    const survivor = sim.enemies.items[firstEnemyIdx]!;
+    survivor.hp = 500;
+    survivor.maxHp = 500;
+
+    // Spawn 10 enemy bullets
+    for (let i = 0; i < 10; i++) {
+      const eb = sim.enemyBullets.acquire()!;
+      eb.id = 9100 + i;
+      eb.kind = 'egg';
+      eb.x = 320 + i * 30;
+      eb.y = 260;
+      eb.prevX = eb.x;
+      eb.prevY = eb.y;
+      eb.vx = 0;
+      eb.vy = 120;
+      eb.age = 0;
+      eb.maxAge = 5;
+      eb.splitDone = false;
+      eb.homingTimer = 0;
+    }
+    expect(sim.enemyBullets.activeCount).toBe(10);
+
+    const p = sim.state.players[0]!;
+    sim.spawnPickup('emp', p.x, p.y, 'ion', 1);
+    const res = sim.step(makeInput({ firing: false }), 1 / 60);
+
+    expect(sim.enemyBullets.activeCount).toBe(0);
+    expect(survivor.stunTimer).toBeGreaterThan(2);
+    expect(survivor.hp).toBeLessThan(500);
+    expect(res.events.some((e) => e.type === 'emp_pulse')).toBe(true);
+  });
 });

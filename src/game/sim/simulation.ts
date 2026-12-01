@@ -11,6 +11,7 @@ import {
   MISSILE_CONSTANTS,
   PLAYER_CONSTANTS,
   POOL_CAPS,
+  POWERUP_CONSTANTS,
   type DifficultyId,
 } from '../config/constants.ts';
 import {
@@ -53,7 +54,7 @@ import type {
   SimEvent,
   SimState,
 } from './types.ts';
-import { updatePlayerWeapon } from './weaponsSim.ts';
+import { updatePlayerWeapon, updateWingmanDrones } from './weaponsSim.ts';
 
 const ENDLESS_FORMATIONS: readonly FormationKind[] = [
   'phalanx',
@@ -178,6 +179,7 @@ export class GameSimulation {
       diveTargetY: 0,
       hitFlash: 0,
       shockTimer: 0,
+      stunTimer: 0,
       wingPhase: 0,
       armorStage: 0,
     }));
@@ -288,6 +290,12 @@ export class GameSimulation {
       lives,
       maxLives: PLAYER_CONSTANTS.maxLives,
       shieldTimer: chassis.startShield ? PLAYER_CONSTANTS.shieldDurationSec : 0,
+      wingmanTimer: 0,
+      wingmanFireCooldown: 0,
+      hotSauceTimer: 0,
+      chronoTimer: 0,
+      magnetTimer: 0,
+      feverStarTimer: 0,
       invulnTimer: 1.5,
       respawnTimer: 0,
       weaponId: 'ion',
@@ -609,8 +617,10 @@ export class GameSimulation {
       return { events: this.events, hudDirty: false };
     }
 
-    // 1. Combo decay
-    if (this.state.comboCount > 0) {
+    const player = this.state.players[0]!;
+
+    // 1. Combo decay (paused while Fever Star is active!)
+    if (this.state.comboCount > 0 && player.feverStarTimer <= 0) {
       this.state.comboTimer -= dt;
       if (this.state.comboTimer <= 0) {
         this.state.comboCount = 0;
@@ -618,18 +628,20 @@ export class GameSimulation {
       }
     }
 
-    // 2. Player movement, invuln, shields, weapons & missiles
-    const player = this.state.players[0]!;
+    // 2. Player movement, invuln, shields, powerup timers, weapons & missiles
     this.stepPlayer(player, input, dt);
+
+    // Chrono Hourglass slows enemies, boss attacks, enemy eggs, and hazards to 40% while player stays 100%!
+    const enemyDt = player.chronoTimer > 0 ? dt * POWERUP_CONSTANTS.chronoTimeScale : dt;
 
     // 3. Active Mega-Missiles
     this.stepActiveMissiles(dt);
 
     // 4. Wave director state machine
-    this.stepWaveDirector(dt);
+    this.stepWaveDirector(dt, enemyDt);
 
     // 5. Enemies & Boss
-    this.stepEnemies(player, dt);
+    this.stepEnemies(player, enemyDt);
     if (this.state.boss.active) {
       const diff = DIFFICULTIES[this.state.difficulty];
       const bossDone = updateBoss(
@@ -642,7 +654,7 @@ export class GameSimulation {
         diff.fireRateMul,
         diff.eggSpeedMul,
         this.allocId,
-        dt,
+        enemyDt,
         this.rng,
         this.events,
       );
@@ -653,7 +665,7 @@ export class GameSimulation {
 
     // 6. Projectiles & Pickups
     this.stepPlayerBullets(dt);
-    this.stepEnemyBullets(player, dt);
+    this.stepEnemyBullets(player, enemyDt);
     this.stepPickups(player, dt);
 
     // 7. Collisions (Intrusive 16x12 Grid + Swept Segment Checks)
@@ -715,6 +727,11 @@ export class GameSimulation {
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     if (p.shieldTimer > 0) p.shieldTimer = Math.max(0, p.shieldTimer - dt);
+    if (p.wingmanTimer > 0) p.wingmanTimer = Math.max(0, p.wingmanTimer - dt);
+    if (p.hotSauceTimer > 0) p.hotSauceTimer = Math.max(0, p.hotSauceTimer - dt);
+    if (p.chronoTimer > 0) p.chronoTimer = Math.max(0, p.chronoTimer - dt);
+    if (p.magnetTimer > 0) p.magnetTimer = Math.max(0, p.magnetTimer - dt);
+    if (p.feverStarTimer > 0) p.feverStarTimer = Math.max(0, p.feverStarTimer - dt);
 
     if (p.respawnTimer > 0) {
       p.respawnTimer = Math.max(0, p.respawnTimer - dt);
@@ -818,6 +835,17 @@ export class GameSimulation {
       },
     );
 
+    if (canFire) {
+      updateWingmanDrones(
+        p,
+        dt,
+        this.playerBullets,
+        this.enemies,
+        this.state.boss,
+        this.allocId,
+      );
+    }
+
     if ((p.weaponsUsedMask & 0b11111) === 0b11111) {
       this.events.push({ type: 'achievement_trigger', id: 'weapon_master' });
     }
@@ -878,7 +906,7 @@ export class GameSimulation {
     });
   }
 
-  private stepWaveDirector(dt: number): void {
+  private stepWaveDirector(dt: number, enemyDt: number): void {
     if (this.state.waveState === 'intro') {
       this.state.waveTimer -= dt;
       if (this.state.waveTimer <= 0) {
@@ -919,7 +947,7 @@ export class GameSimulation {
     // Active combat: telegraph edge warning triangles before spawning hazards
     for (let i = this.state.hazardWarnings.length - 1; i >= 0; i--) {
       const hw = this.state.hazardWarnings[i]!;
-      hw.ttl -= dt;
+      hw.ttl -= enemyDt;
       if (hw.ttl <= 0) {
         spawnHazardEntity(
           hw.archetype,
@@ -936,7 +964,7 @@ export class GameSimulation {
 
     const def = this.currentWaveDef;
     if (this.state.hazardRemaining > 0 && def) {
-      this.state.hazardSpawnTimer -= dt;
+      this.state.hazardSpawnTimer -= enemyDt;
       if (this.state.hazardSpawnTimer <= 0) {
         const arch =
           def.secondaryEnemy && this.rng.chance(0.35) ? def.secondaryEnemy : def.primaryEnemy;
@@ -957,7 +985,7 @@ export class GameSimulation {
     }
 
     if (this.state.ufoRemaining > 0) {
-      this.state.ufoSpawnTimer -= dt;
+      this.state.ufoSpawnTimer -= enemyDt;
       if (this.state.ufoSpawnTimer <= 0) {
         spawnUfoEntity(
           this.enemies,
@@ -1014,7 +1042,7 @@ export class GameSimulation {
       }
 
       const cfg = ENEMY_ARCHETYPES[e.archetype];
-      if (cfg.isHazard || e.aiState === 'entering') return;
+      if (cfg.isHazard || e.aiState === 'entering' || e.stunTimer > 0) return;
 
       e.fireTimer -= dt * this.state.enemyFireScale;
       if (e.fireTimer <= 0) {
@@ -1224,10 +1252,15 @@ export class GameSimulation {
 
   private stepPickups(player: PlayerEntity, dt: number): void {
     const arena = this.state.arena;
-    // During post-boss victory loot collection, smoothly widen magnet so players can scoop every reward
+    // During post-boss victory loot collection or Super Magnet powerup, smoothly widen magnet across arena
     const victoryVacuum =
       this.state.waveState === 'victory_delay' && this.state.waveTimer < 4.5;
-    const effectiveMagnet = victoryVacuum ? 1800 : player.magnetRadius;
+    const superMagnet = player.magnetTimer > 0;
+    const effectiveMagnet = victoryVacuum
+      ? 1800
+      : superMagnet
+        ? Math.max(player.magnetRadius, POWERUP_CONSTANTS.magnetBoostRadius)
+        : player.magnetRadius;
     const magnetSq = effectiveMagnet * effectiveMagnet;
 
     this.pickups.forEachActive((pk, idx) => {
@@ -1250,7 +1283,9 @@ export class GameSimulation {
           const d = Math.sqrt(dSq);
           const pull = victoryVacuum
             ? 560
-            : (1 - d / effectiveMagnet) * 680;
+            : superMagnet
+              ? 480 + (1 - d / effectiveMagnet) * 420
+              : (1 - d / effectiveMagnet) * 680;
           pk.vx += (dx / d) * pull * dt * 5;
           pk.vy += (dy / d) * pull * dt * 5;
         }
@@ -1435,7 +1470,8 @@ export class GameSimulation {
     // Enemy killed!
     this.registerKillCombo(e.x, e.y);
     const diff = DIFFICULTIES[this.state.difficulty];
-    const pts = Math.round(e.score * this.state.comboMultiplier * diff.scoreMul);
+    const feverStarMul = player.feverStarTimer > 0 ? POWERUP_CONSTANTS.feverStarScoreMul : 1;
+    const pts = Math.round(e.score * this.state.comboMultiplier * feverStarMul * diff.scoreMul);
     this.state.score += pts;
     this.state.killsTotal++;
 
@@ -1627,9 +1663,31 @@ export class GameSimulation {
     return this.rng.pick(WEAPON_IDS);
   }
 
+  private pickSpecialPowerup(): PickupKind {
+    const r = this.rng.next();
+    if (r < 0.2) return 'wingman';
+    if (r < 0.4) return 'hot_sauce';
+    if (r < 0.56) return 'chrono';
+    if (r < 0.73) return 'magnet';
+    if (r < 0.87) return 'emp';
+    return 'fever_star';
+  }
+
   private maybeSpawnDrops(e: EnemyEntity, player: PlayerEntity): void {
     const cfg = ENEMY_ARCHETYPES[e.archetype];
     const diff = DIFFICULTIES[this.state.difficulty];
+
+    // Supply UFOs always reward an exciting Special Powerup (or rare 1-UP Extra Life!)
+    if (e.archetype === 'ufo') {
+      const lifeChance = player.lives <= 2 ? 0.45 : player.lives < player.maxLives ? 0.25 : 0;
+      const bonusKind = this.rng.chance(lifeChance) ? 'life' : this.pickSpecialPowerup();
+      this.spawnPickup(bonusKind, e.x + 14, e.y, 'ion', 1);
+    }
+
+    // Fever Star turns defeated enemies into bonus Golden Eggs!
+    if (player.feverStarTimer > 0 && !cfg.isHazard && this.rng.chance(0.28)) {
+      this.spawnPickup('golden_egg', e.x - 10, e.y, 'ion', 2);
+    }
 
     // Pity Gift guarantee if wave is almost done and 0 gifts dropped
     if (this.state.giftsDroppedThisWave === 0 && this.enemies.activeCount <= 4 && !cfg.isHazard) {
@@ -1640,6 +1698,22 @@ export class GameSimulation {
 
     const chance = Math.min(1, cfg.dropChance * diff.dropRateMul);
     if (!this.rng.chance(chance)) return;
+
+    // Rare Extra Life (1-UP Heart) when below max lives
+    if (!cfg.isHazard && player.lives < player.maxLives) {
+      const rareLifeChance = player.lives <= 2 ? 0.025 : 0.01;
+      if (this.rng.chance(rareLifeChance)) {
+        this.spawnPickup('life', e.x, e.y, 'ion', 1);
+        return;
+      }
+    }
+
+    // Exciting Tactical Powerup roll (higher on Armored Roosters!)
+    const specialChance = e.archetype === 'armored' ? 0.16 : cfg.isHazard ? 0.04 : 0.085;
+    if (this.rng.chance(specialChance)) {
+      this.spawnPickup(this.pickSpecialPowerup(), e.x, e.y, 'ion', 1);
+      return;
+    }
 
     const feverGoldBoost = this.state.comboMultiplier >= 4 ? 0.14 : 0;
     const roll = this.rng.next();
@@ -1730,7 +1804,8 @@ export class GameSimulation {
       case 'drumstick':
       case 'roast': {
         const pts = pk.kind === 'roast' ? 600 : 180;
-        this.state.score += pts * this.state.comboMultiplier;
+        const feverMul = player.feverStarTimer > 0 ? POWERUP_CONSTANTS.feverStarScoreMul : 1;
+        this.state.score += pts * this.state.comboMultiplier * feverMul;
         player.food += pk.value;
         let label = pk.kind === 'roast' ? 'ROAST +4!' : '+1';
         while (player.food >= player.foodRequired) {
@@ -1755,8 +1830,9 @@ export class GameSimulation {
       }
 
       case 'golden_egg': {
+        const feverMul = player.feverStarTimer > 0 ? POWERUP_CONSTANTS.feverStarScoreMul : 1;
         this.state.goldenEggsEarned += pk.value;
-        this.state.score += 350 * pk.value;
+        this.state.score += 350 * pk.value * feverMul;
         this.events.push({
           type: 'pickup_collect',
           kind: 'golden_egg',
@@ -1769,7 +1845,7 @@ export class GameSimulation {
       }
 
       case 'shield': {
-        player.shieldTimer = PLAYER_CONSTANTS.shieldDurationSec;
+        player.shieldTimer = Math.max(player.shieldTimer, PLAYER_CONSTANTS.shieldDurationSec);
         this.events.push({
           type: 'pickup_collect',
           kind: 'shield',
@@ -1782,18 +1858,157 @@ export class GameSimulation {
       }
 
       case 'life': {
-        player.lives = Math.min(player.maxLives, player.lives + 1);
+        let label = '+1 EXTRA LIFE!';
+        if (player.lives < player.maxLives) {
+          player.lives++;
+        } else {
+          this.state.score += 5000;
+          player.shieldTimer = Math.max(player.shieldTimer, 8);
+          label = 'MAX LIVES! +5000';
+        }
         this.events.push({
           type: 'pickup_collect',
           kind: 'life',
           x: pk.x,
           y: pk.y,
-          label: '+1 EXTRA LIFE!',
+          label,
           colorHex: 0x28f08e,
         });
         break;
       }
+
+      case 'wingman': {
+        player.wingmanTimer = POWERUP_CONSTANTS.wingmanDurationSec;
+        player.wingmanFireCooldown = 0.05;
+        this.events.push({
+          type: 'pickup_collect',
+          kind: 'wingman',
+          x: pk.x,
+          y: pk.y,
+          label: 'WINGMAN DRONES!',
+          colorHex: 0x22e5ff,
+        });
+        break;
+      }
+
+      case 'hot_sauce': {
+        player.hotSauceTimer = POWERUP_CONSTANTS.hotSauceDurationSec;
+        this.events.push({
+          type: 'pickup_collect',
+          kind: 'hot_sauce',
+          x: pk.x,
+          y: pk.y,
+          label: '2X HOT SAUCE!',
+          colorHex: 0xff5722,
+        });
+        break;
+      }
+
+      case 'chrono': {
+        player.chronoTimer = POWERUP_CONSTANTS.chronoDurationSec;
+        this.events.push({
+          type: 'pickup_collect',
+          kind: 'chrono',
+          x: pk.x,
+          y: pk.y,
+          label: 'BULLET TIME!',
+          colorHex: 0x9ef7ff,
+        });
+        break;
+      }
+
+      case 'magnet': {
+        player.magnetTimer = POWERUP_CONSTANTS.magnetDurationSec;
+        this.events.push({
+          type: 'pickup_collect',
+          kind: 'magnet',
+          x: pk.x,
+          y: pk.y,
+          label: 'SUPER MAGNET!',
+          colorHex: 0xff3b7f,
+        });
+        break;
+      }
+
+      case 'emp': {
+        this.triggerEmpPulse(player, pk.x, pk.y);
+        this.events.push({
+          type: 'pickup_collect',
+          kind: 'emp',
+          x: pk.x,
+          y: pk.y,
+          label: 'EMP SHOCKWAVE!',
+          colorHex: 0xb788ff,
+        });
+        break;
+      }
+
+      case 'fever_star': {
+        player.feverStarTimer = POWERUP_CONSTANTS.feverStarDurationSec;
+        this.state.comboTimer = COMBO_CONSTANTS.decaySec;
+        if (this.state.comboMultiplier < 2) {
+          this.state.comboMultiplier = 2;
+          this.state.comboCount = Math.max(this.state.comboCount, COMBO_CONSTANTS.tiers[1]!);
+          if (this.state.maxComboMultiplier < 2) this.state.maxComboMultiplier = 2;
+        }
+        this.events.push({
+          type: 'pickup_collect',
+          kind: 'fever_star',
+          x: pk.x,
+          y: pk.y,
+          label: 'FEVER STAR 2X!',
+          colorHex: 0xffc72c,
+        });
+        break;
+      }
     }
+  }
+
+  private triggerEmpPulse(player: PlayerEntity, originX: number, originY: number): void {
+    // 1. Vaporize every active enemy projectile on screen!
+    const bulletsCleared = this.enemyBullets.activeCount;
+    if (bulletsCleared > 0) {
+      this.state.score += bulletsCleared * 25;
+      this.enemyBullets.clear();
+    }
+
+    // 2. Deal AoE electric damage & stun surviving non-hazard enemies for 2.5s
+    const activeIds: number[] = [];
+    for (let s = 0; s < this.enemies.activeCount; s++) {
+      activeIds.push(this.enemies.activeIndices[s]!);
+    }
+    let stunnedCount = 0;
+    for (let i = 0; i < activeIds.length; i++) {
+      const idx = activeIds[i]!;
+      const e = this.enemies.items[idx]!;
+      if (!e.active) continue;
+      this.damageEnemy(idx, POWERUP_CONSTANTS.empEnemyDamage, e.x, e.y, player);
+      if (e.active) {
+        const cfg = ENEMY_ARCHETYPES[e.archetype];
+        if (!cfg.isHazard) {
+          e.stunTimer = Math.max(e.stunTimer, POWERUP_CONSTANTS.empStunSec);
+          e.shockTimer = Math.max(e.shockTimer, POWERUP_CONSTANTS.empStunSec);
+          if (e.aiState === 'telegraph' || e.aiState === 'diving') {
+            e.aiState = 'formation';
+          }
+          stunnedCount++;
+        }
+      }
+    }
+
+    // 3. Zap Boss if fighting
+    if (this.state.boss.active && this.state.boss.state === 'fighting') {
+      this.damageBossCore(POWERUP_CONSTANTS.empBossDamage, this.state.boss.x, this.state.boss.y);
+    }
+
+    this.state.screenShakeReq = Math.max(this.state.screenShakeReq, 11);
+    this.events.push({
+      type: 'emp_pulse',
+      x: originX,
+      y: originY,
+      bulletsCleared,
+      stunnedCount,
+    });
   }
 
   private hitPlayer(player: PlayerEntity): void {

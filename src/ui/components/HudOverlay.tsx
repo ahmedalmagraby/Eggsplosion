@@ -4,21 +4,27 @@ import {
   hudBossActive,
   hudBossHpRatio,
   hudBossName,
+  hudChronoSec,
   hudComboMult,
   hudComboRatio,
   hudCoolHolding,
+  hudFeverStarSec,
   hudFoodRatio,
   hudGoldenEggsRun,
   hudHeatRatio,
+  hudHotSauceSec,
   hudLives,
+  hudMagnetSec,
   hudMissiles,
   hudOverdrive,
   hudOverheated,
   hudScore,
   hudShieldActive,
+  hudShieldSec,
   hudWaveLabel,
   hudWeaponId,
   hudWeaponLevel,
+  hudWingmanSec,
   isTouchDevice,
 } from '../state.ts';
 
@@ -45,12 +51,25 @@ export function HudOverlay({ controller }: HudOverlayProps) {
   const foodRatio = Math.max(0, Math.min(1, hudFoodRatio.value));
   const missiles = hudMissiles.value;
   const shield = hudShieldActive.value;
+  const shieldSec = hudShieldSec.value;
+  const wingmanSec = hudWingmanSec.value;
+  const hotSauceSec = hudHotSauceSec.value;
+  const chronoSec = hudChronoSec.value;
+  const magnetSec = hudMagnetSec.value;
+  const feverStarSec = hudFeverStarSec.value;
   const bossActive = hudBossActive.value;
   const bossHp = Math.max(0, Math.min(1, hudBossHpRatio.value));
   const coolHolding = hudCoolHolding.value;
   const touch = isTouchDevice.value;
 
   const hearts = '♥'.repeat(Math.max(0, Math.min(6, lives)));
+  const hasActiveBuffs =
+    shieldSec > 0 ||
+    wingmanSec > 0 ||
+    hotSauceSec > 0 ||
+    chronoSec > 0 ||
+    magnetSec > 0 ||
+    feverStarSec > 0;
 
   return (
     <div class="hud-layer">
@@ -100,6 +119,41 @@ export function HudOverlay({ controller }: HudOverlayProps) {
             </button>
           </div>
         </div>
+
+        {hasActiveBuffs && (
+          <div class="hud-buffs-row" aria-label="Active powerups">
+            {wingmanSec > 0 && (
+              <span class={`hud-buff-pill cyan tabular ${wingmanSec <= 3 ? 'expiring' : ''}`}>
+                🤖 {wingmanSec}s
+              </span>
+            )}
+            {hotSauceSec > 0 && (
+              <span class={`hud-buff-pill hot tabular ${hotSauceSec <= 3 ? 'expiring' : ''}`}>
+                🔥 2× {hotSauceSec}s
+              </span>
+            )}
+            {chronoSec > 0 && (
+              <span class={`hud-buff-pill chrono tabular ${chronoSec <= 3 ? 'expiring' : ''}`}>
+                ⏱️ {chronoSec}s
+              </span>
+            )}
+            {magnetSec > 0 && (
+              <span class={`hud-buff-pill magnet tabular ${magnetSec <= 3 ? 'expiring' : ''}`}>
+                🧲 {magnetSec}s
+              </span>
+            )}
+            {feverStarSec > 0 && (
+              <span class={`hud-buff-pill fever tabular ${feverStarSec <= 3 ? 'expiring' : ''}`}>
+                🌟 2× {feverStarSec}s
+              </span>
+            )}
+            {shieldSec > 0 && (
+              <span class={`hud-buff-pill cyan tabular ${shieldSec <= 3 ? 'expiring' : ''}`}>
+                🛡️ {shieldSec}s
+              </span>
+            )}
+          </div>
+        )}
 
         {bossActive && (
           <div class="hud-boss-bar-wrap">

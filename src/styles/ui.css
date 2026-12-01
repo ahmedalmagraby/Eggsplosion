@@ -885,3 +885,269 @@
   font-size: 10px;
   cursor: pointer;
 }
+
+/* ==================== HUD ACTIVE POWERUP PILLS ==================== */
+
+.hud-buffs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.hud-buff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--comic-ink);
+  background: rgb(16 20 51 / 0.86);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--eggshell-white);
+  box-shadow: 0 2px 0 rgb(18 14 36 / 0.85);
+}
+
+.hud-buff-pill.cyan {
+  border-color: var(--plasma-cyan);
+  color: #9ef7ff;
+}
+
+.hud-buff-pill.hot {
+  border-color: #ff5722;
+  color: #ffab8a;
+}
+
+.hud-buff-pill.chrono {
+  border-color: #9ef7ff;
+  color: #d7fcff;
+}
+
+.hud-buff-pill.magnet {
+  border-color: var(--nova-magenta);
+  color: #ff9ec2;
+}
+
+.hud-buff-pill.fever {
+  border-color: var(--yolk-gold);
+  color: var(--yolk-gold);
+}
+
+.hud-buff-pill.expiring {
+  animation: buffPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes buffPulse {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.48;
+    transform: scale(0.95);
+  }
+}
+
+/* ==================== PILOT'S FIELD GUIDE MODAL ==================== */
+
+.guide-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-hero-callout {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 2.5px solid var(--comic-ink);
+  background: linear-gradient(135deg, rgb(34 229 255 / 0.14), rgb(255 199 44 / 0.12));
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--eggshell-white);
+}
+
+.guide-subheading {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--yolk-gold);
+  letter-spacing: 0.01em;
+}
+
+.guide-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.guide-mechanics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+}
+
+.guide-powerup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+  gap: 10px;
+}
+
+.guide-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.guide-card {
+  padding: 12px;
+  border-radius: 14px;
+  border: 2.5px solid var(--comic-ink);
+  background: var(--stellar-plate-deep);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-card-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--plasma-cyan);
+}
+
+.guide-card-text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.42;
+  color: var(--muted-star);
+}
+
+.guide-tip-line {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #fff0a8;
+}
+
+.guide-key-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.84rem;
+}
+
+.guide-key-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted-star);
+}
+
+.guide-key-list kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 2px solid var(--comic-ink);
+  background: #273073;
+  color: var(--eggshell-white);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--comic-ink);
+}
+
+.guide-item-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2.5px solid var(--comic-ink);
+  background: var(--stellar-plate-deep);
+}
+
+.guide-icon-frame {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--cel-rim);
+  background: rgb(11 13 36 / 0.72);
+  display: grid;
+  place-items: center;
+}
+
+.guide-svg-icon {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.guide-weapon-badge {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 2.5px solid var(--comic-ink);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--comic-ink);
+  box-shadow: 0 2px 0 var(--comic-ink);
+}
+
+.guide-system-num {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 2.5px solid var(--comic-ink);
+  background: rgb(11 13 36 / 0.8);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.guide-item-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.guide-item-head strong {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  color: var(--eggshell-white);
+}
+
+.guide-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid rgb(94 114 212 / 0.55);
+  background: rgb(11 13 36 / 0.65);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--plasma-cyan);
+  white-space: nowrap;
+}

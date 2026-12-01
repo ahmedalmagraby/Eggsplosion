@@ -85,6 +85,14 @@ export function TitleScreen({ controller }: TitleScreenProps) {
               ⚙️ Settings
             </button>
           </div>
+
+          <button
+            type="button"
+            class="btn btn-plate btn-sm"
+            onClick={() => controller.openModal('guide')}
+          >
+            📖 How to Play & Powerups
+          </button>
         </div>
       </div>
 

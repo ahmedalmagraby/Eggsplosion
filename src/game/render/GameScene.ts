@@ -43,14 +43,41 @@ function pickupTextureKey(kind: PickupKind, weaponId: string): string {
       return 'pickup_shield';
     case 'life':
       return 'pickup_life';
+    case 'wingman':
+      return 'pickup_wingman';
+    case 'hot_sauce':
+      return 'pickup_hot_sauce';
+    case 'chrono':
+      return 'pickup_chrono';
+    case 'magnet':
+      return 'pickup_magnet';
+    case 'emp':
+      return 'pickup_emp';
+    case 'fever_star':
+      return 'pickup_fever_star';
   }
 }
 
 function pickupGlowColor(kind: PickupKind, weaponId: keyof typeof WEAPONS): number {
-  if (kind === 'gift') return WEAPONS[weaponId].colorHex;
-  if (kind === 'shield') return 0x22e5ff;
-  if (kind === 'life') return 0x28f08e;
-  return 0xffc72c;
+  switch (kind) {
+    case 'gift':
+      return WEAPONS[weaponId].colorHex;
+    case 'shield':
+    case 'wingman':
+      return 0x22e5ff;
+    case 'life':
+      return 0x28f08e;
+    case 'hot_sauce':
+      return 0xff5722;
+    case 'chrono':
+      return 0x9ef7ff;
+    case 'magnet':
+      return 0xff3b7f;
+    case 'emp':
+      return 0xb788ff;
+    default:
+      return 0xffc72c;
+  }
 }
 
 /**
@@ -62,6 +89,7 @@ export class GameScene {
   readonly bossRig: BossRig;
 
   private readonly corridorFrame = new Graphics();
+  private readonly chronoOverlay = new Graphics();
   private readonly hazardWarningGfx = new Graphics();
   private readonly pickupGlowLayer = new Container();
   private readonly pickupLayer = new Container();
@@ -104,6 +132,7 @@ export class GameScene {
 
     this.worldContainer.addChild(
       this.corridorFrame,
+      this.chronoOverlay,
       this.hazardWarningGfx,
       this.pickupGlowLayer,
       this.pickupLayer,
@@ -264,6 +293,9 @@ export class GameScene {
           this.vfx.spawnMegaMissileFlash(ev.x, ev.y, worldW, worldH);
           this.vfx.spawnFloatingText(ev.x, ev.y + 18, 'EGG-CRACKER!', 0xffc72c, 1.35);
           break;
+        case 'emp_pulse':
+          this.vfx.spawnEmpShockwave(ev.x, ev.y, worldW, worldH);
+          break;
         case 'boss_part_break':
           this.vfx.spawnExplosion(ev.x, ev.y, 1.4, 0xffc72c);
           this.vfx.spawnFloatingText(ev.x, ev.y - 16, 'PART DESTROYED!', 0xffc72c, 1.05);
@@ -340,8 +372,21 @@ export class GameScene {
       }
     }
 
-    // 1. Player Ship Rig
+    // 1. Player Ship Rig + Chrono Hourglass Bullet-Time arena frame tint
     const player = state.players[0]!;
+    this.chronoOverlay.clear();
+    if (player.chronoTimer > 0) {
+      const chronoAlpha =
+        player.chronoTimer < 1.8
+          ? (0.06 + Math.abs(Math.sin(state.runTime * 16)) * 0.08)
+          : 0.09;
+      this.chronoOverlay
+        .rect(0, 0, arena.worldWidth, arena.worldHeight)
+        .fill({ color: 0x22e5ff, alpha: chronoAlpha })
+        .rect(3, 3, arena.worldWidth - 6, arena.worldHeight - 6)
+        .stroke({ width: 6, color: 0x9ef7ff, alpha: chronoAlpha * 3.8 });
+    }
+
     const px = lerp(player.prevX, player.x, alpha);
     const py = lerp(player.prevY, player.y, alpha);
     const prot = lerp(player.prevRot, player.rot, alpha);
@@ -421,13 +466,14 @@ export class GameScene {
       sp.x = bx;
       sp.y = by;
       sp.rotation = brot;
+      sp.tint = b.colorHex === 0xff5722 ? 0xffaa77 : 0xffffff;
 
       gl.visible = true;
       gl.x = bx;
       gl.y = by;
       gl.tint = b.glowHex;
-      gl.alpha = 0.52;
-      gl.scale.set(0.68, 0.95);
+      gl.alpha = b.colorHex === 0xff5722 ? 0.68 : 0.52;
+      gl.scale.set(b.colorHex === 0xff5722 ? 0.84 : 0.68, b.colorHex === 0xff5722 ? 1.15 : 0.95);
     }
     for (let s = pbCount; s < this.playerBulletSprites.length; s++) {
       this.playerBulletSprites[s]!.visible = false;
@@ -477,7 +523,9 @@ export class GameScene {
       gl.y = y;
       gl.tint = pickupGlowColor(pk.kind, pk.weaponId);
       gl.alpha = 0.45 + Math.sin(pk.age * 8) * 0.15;
-      gl.scale.set(pk.kind === 'gift' || pk.kind === 'roast' ? 1.05 : 0.78);
+      gl.scale.set(
+        pk.kind === 'drumstick' || pk.kind === 'golden_egg' ? 0.78 : 1.08,
+      );
     }
     for (let s = pkCount; s < this.pickupSprites.length; s++) {
       this.pickupSprites[s]!.visible = false;

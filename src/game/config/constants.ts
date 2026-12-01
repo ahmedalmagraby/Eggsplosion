@@ -45,6 +45,23 @@ export const COMBO_CONSTANTS = {
   multipliers: [1, 2, 4, 8] as readonly number[],
 } as const;
 
+export const POWERUP_CONSTANTS = {
+  wingmanDurationSec: 14,
+  wingmanFireIntervalSec: 0.28,
+  wingmanDamage: 16,
+  hotSauceDurationSec: 10,
+  hotSauceDamageMul: 2.0,
+  chronoDurationSec: 7,
+  chronoTimeScale: 0.4,
+  magnetDurationSec: 12,
+  magnetBoostRadius: 1100,
+  empStunSec: 2.5,
+  empEnemyDamage: 48,
+  empBossDamage: 110,
+  feverStarDurationSec: 10,
+  feverStarScoreMul: 2,
+} as const;
+
 export const MISSILE_CONSTANTS = {
   baseFoodRequired: 25,
   foodPerSystemScale: 3,

@@ -61,6 +61,12 @@ export interface PlayerEntity {
   lives: number;
   maxLives: number;
   shieldTimer: number;
+  wingmanTimer: number;
+  wingmanFireCooldown: number;
+  hotSauceTimer: number;
+  chronoTimer: number;
+  magnetTimer: number;
+  feverStarTimer: number;
   invulnTimer: number;
   respawnTimer: number;
   weaponId: WeaponId;
@@ -149,6 +155,7 @@ export interface EnemyEntity {
   diveTargetY: number;
   hitFlash: number;
   shockTimer: number;
+  stunTimer: number;
   wingPhase: number;
   armorStage: number; // 0 = intact, 1 = cracked, 2 = heavy crack
 }
@@ -178,7 +185,13 @@ export type PickupKind =
   | 'roast'
   | 'golden_egg'
   | 'shield'
-  | 'life';
+  | 'life'
+  | 'wingman'
+  | 'hot_sauce'
+  | 'chrono'
+  | 'magnet'
+  | 'emp'
+  | 'fever_star';
 
 export interface PickupEntity {
   active: boolean;
@@ -319,6 +332,7 @@ export type SimEvent =
   | { type: 'overheat_start'; x: number; y: number }
   | { type: 'missile_launch'; x: number; y: number }
   | { type: 'missile_detonate'; x: number; y: number; kills: number; bulletsCleared: number }
+  | { type: 'emp_pulse'; x: number; y: number; bulletsCleared: number; stunnedCount: number }
   | { type: 'wave_start'; waveNumber: number; title: string; subtitle: string; isBoss: boolean }
   | { type: 'wave_clear'; waveNumber: number; bonus: number }
   | { type: 'boss_warning'; bossId: BossId; name: string; title: string }
